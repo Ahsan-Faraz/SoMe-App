@@ -3,13 +3,13 @@
 # /cookies) go to WordPress, with nginx page caching; every community, /login, /join and /communities
 # stay with the app. Run as root from the folder holding the deploy files (flat, as copied by scp or
 # from /srv/some/current/deploy):
-#   sudo bash wordpress-switch.sh            switch both domains
+#   sudo bash wordpress-switch.sh            switch theirl.net
 #   sudo bash wordpress-switch.sh --undo     put the previous nginx config back (pages to the app)
 set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo "run as root (sudo)" >&2; exit 1; }
 here=$(dirname "$(readlink -f "$0")")
-sites=(theirl.net aiproduktion.se)
-snippets=(some-app wp-common wp-page wp-theirl-net wp-aiproduktion-se)
+sites=(theirl.net)
+snippets=(some-app wp-common wp-page wp-theirl-net)
 w() { local d=$1; shift; local s=${d//./-}; sudo -u "wp-$s" -- env HOME="/srv/wp/$d/tmp" WP_CLI_CACHE_DIR="/srv/wp/$d/tmp/wp-cli" wp --path="/srv/wp/$d/public" "$@"; }
 
 if [[ ${1:-} == --undo ]]; then
@@ -27,7 +27,7 @@ if [[ ${1:-} == --undo ]]; then
 fi
 
 for f in nginx-some.conf nginx-some-app.conf nginx-wp-common.conf nginx-wp-page.conf \
-  nginx-wp-theirl-net.conf nginx-wp-aiproduktion-se.conf; do
+  nginx-wp-theirl-net.conf; do
   [[ -f $here/$f ]] || { echo "missing $here/$f" >&2; exit 1; }
 done
 for d in "${sites[@]}"; do
@@ -46,7 +46,6 @@ install -m 644 "$here/nginx-some-app.conf" /etc/nginx/snippets/some-app.conf
 install -m 644 "$here/nginx-wp-common.conf" /etc/nginx/snippets/wp-common.conf
 install -m 644 "$here/nginx-wp-page.conf" /etc/nginx/snippets/wp-page.conf
 install -m 644 "$here/nginx-wp-theirl-net.conf" /etc/nginx/snippets/wp-theirl-net.conf
-install -m 644 "$here/nginx-wp-aiproduktion-se.conf" /etc/nginx/snippets/wp-aiproduktion-se.conf
 install -m 644 "$here/nginx-some.conf" /etc/nginx/sites-available/some
 if nginx -t; then
   systemctl reload nginx

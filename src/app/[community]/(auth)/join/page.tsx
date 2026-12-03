@@ -6,6 +6,7 @@ import { AuthShell } from '@/features/auth/components/AuthAside'
 import { JoinForm } from '@/features/auth/components/JoinForm'
 import { getViewer } from '@/features/auth/queries'
 import { getCommunity } from '@/features/communities/queries'
+import { getProfileSchema } from '@/features/fields/queries'
 import { getUserId } from '@/lib/auth/dal'
 import { t } from '@/lib/i18n'
 import { RouteSkeleton } from '../../loading'
@@ -25,18 +26,27 @@ async function JoinContent({ params }: PageProps<'/[community]/join'>) {
   // Logged in on this domain (from /communities, or another community here): an account here
   // already opens it; otherwise only a username for this community and the consents.
   if (viewer) redirect(viewer.role === 'pending' ? `/${slug}/pending` : `/${slug}/chats`)
+  // Every application needs a Status, and the admin makes them in the profile builder: until then
+  // nobody could finish joining, so say so instead of opening a form that ends in a dead end.
+  // Cached per community and refreshed when the admin saves the lists (fieldsTag); only this yes/no
+  // leaves the server, so a visitor sees nothing of the schema.
+  const open = (await getProfileSchema(community.id)).statuses.some((status) => status.active)
 
   return (
     <div className="min-h-app w-full bg-canvas">
       <ScreenHeader title={t.join.title} backHref={`/${slug}`} right={<ThemeToggle className="inline-flex size-11 items-center justify-center rounded-full text-ink hover:bg-hover" />} />
       <AuthShell community={community} src={community.aboutSrc} alt={t.start.aboutAlt} title={t.join.heading}>
-        <JoinForm
-          community={slug}
-          communityName={community.name}
-          privacyVersion={community.privacyVersion}
-          requireAge18={community.requireAge18}
-          signedIn={!!userId}
-        />
+        {open ? (
+          <JoinForm
+            community={slug}
+            communityName={community.name}
+            privacyVersion={community.privacyVersion}
+            requireAge18={community.requireAge18}
+            signedIn={!!userId}
+          />
+        ) : (
+          <p className="text-[16px] text-ink-soft">{t.join.notOpen}</p>
+        )}
       </AuthShell>
     </div>
   )

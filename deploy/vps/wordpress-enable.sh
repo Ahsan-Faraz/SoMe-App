@@ -72,7 +72,7 @@ check /wp-content/plugins/a.php           '403'
 check /wp-includes/version.php            '403'
 check /wp-content/ai1wm-backups/a.wpress  '403'
 # The app on the other names, as before (200 or 307, depending on the domain's own start page).
-for host in aiproduktion.se www.theirl.net; do
+for host in www.theirl.net; do
   printf '%-34s %-6s %s\n' "$host/" '[2/307]' \
     "$(curl -s -o /dev/null -w '%{http_code}' --resolve "$host:443:127.0.0.1" "https://$host/")"
 done

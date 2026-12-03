@@ -567,3 +567,17 @@ Built with: migrations `20261117120000_feedback_261115.sql` and `20261117130000_
 
 **Browser test (17 Nov, production build on localhost, dev database):** passed: community settings (18+, keep pictures, column names in the member list and statistics); a number field saves and the focus stays in the next field; group form (keep switch, empty labels, new heading); coming back into an edit form starts at the top (the old scroll problem doesn't show); opened ad labels; a chat with pictures stays at the newest message while they load, and a scrolled-up position is kept; link comment Save; group "Application pending" after applying and from Find new; 18+ required at sign-up; "Save profile" back to the application; missing parts named and outlined; deleting an account lands on the start page and removes the login. Two fixes from the test: the red outline lost to the grey border class (one border colour at a time now), and the comment button said "Saved" before anything was typed (now "Save" until a save, and the focus stays while it saves). Not covered here: camera and photo upload (no camera or file picker in the pane), real email, older iPhones.
 
+
+## Step 21 — Client feedback 261203: a new community's first admin
+
+**Problem:** a new community has no members, and "Make admin" took only an existing member's username, so the platform admin could not appoint its first admin. Joining it was a dead end too: every application needs a Status, which only an admin can create.
+
+**What it does:**
+- "New community" on `/platform` asks for the admin's email (a confirmed login on this domain) and their username in the community. The community and its admin account (approved, role admin) are made in one transaction: a wrong email leaves no community behind and the address stays free.
+- "Make admin" on each community takes a username **or** an email (usernames have no "@"). An email shows a "Their username here" field, needed only when that login has no account in the community yet; an existing account keeps its own username and is promoted as before. A rejected or removed account is refused (whether they may come back is still Peter's decision).
+- The appointed admin has no consents recorded: the platform admin's appointment stands in for the application.
+- `/{community}/join` says "This community isn't open for new members yet" while the community has no active Status (read from the cached profile schema; only that yes/no reaches the page).
+
+Built with: migration `20261203120000_community_admin_by_email.sql` (only adds: `private.appoint_admin`, `add_community_admin`, `create_community_with_admin`; `create_community` and `set_community_admin` stay for the older build). The login lookup is two key lookups (community primary key, `logins_site_email_uq`). Tests `27_community_admin.test.sql` (24).
+
+**Browser test (3 Dec, dev server, dev database, throwaway logins removed after):** passed: an email with no login is refused and creates nothing; create with an email in capitals makes the community with its admin, listed at once; the join page of a community with no statuses shows the "not open yet" text, Biking Stockholm still shows the form; "Make admin" by email shows the username field, asks for a username, refuses a taken one, then appoints; the new admin opens chats, their profile, the admin screen and the profile builder with no console errors.

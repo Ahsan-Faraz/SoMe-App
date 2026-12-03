@@ -11,7 +11,7 @@
 set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo "run as root (sudo)" >&2; exit 1; }
 here=$(dirname "$(readlink -f "$0")")
-sites=(theirl.net aiproduktion.se)
+sites=(theirl.net)
 w() { local d=$1; shift; local s=${d//./-}; sudo -u "wp-$s" -- env HOME="/srv/wp/$d/tmp" WP_CLI_CACHE_DIR="/srv/wp/$d/tmp/wp-cli" wp --path="/srv/wp/$d/public" "$@"; }
 
 if [[ ${1:-} != --measure ]]; then

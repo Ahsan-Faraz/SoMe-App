@@ -24,7 +24,11 @@ before you run a command, and in the file names replace the dots with dashes (`n
 
 - The new domain, and access to its DNS settings.
 - The client's Brevo account.
-- SSH to the VPS as `peter` (`ssh -i ~/.ssh/id_ed25519 peter@187.124.131.7`), with your sudo password.
+- Your own server login. Make your own SSH key (`ssh-keygen -t ed25519 -f ~/.ssh/some_move -C "some-vps move"`,
+  with a passphrase of your own) and send only `some_move.pub` to the developers. They create your
+  own user and give you a temporary sudo password, once, privately; at the first login
+  (`ssh -i ~/.ssh/some_move <your user>@187.124.131.7`) you choose your own. Afterwards they remove
+  the user again.
 - The app release of 27 November 2026 or later deployed on the VPS (it brings the scripts used below).
 
 ## 1. DNS for the new name
@@ -56,12 +60,15 @@ the new name land in spam or never arrive.
 
 ## 3. Get the scripts into a work folder
 
+**Before this step,** tell the developers you are starting. They take a snapshot of the server (a full
+copy of everything on it, to go back to if something goes badly wrong) and confirm. Wait for their OK.
+
 On the VPS:
 
 ```
 mkdir -p ~/move && cd ~/move
 sudo cp /srv/some/current/deploy/vps/*.sh /srv/some/current/deploy/vps/*.conf /srv/some/current/deploy/vps/wp-mu-plugins/*.php /srv/some/current/deploy/wordpress/*.sh ~/move/
-sudo chown peter: ~/move/*
+sudo chown "$USER": ~/move/*
 ```
 
 **Check:** `ls ~/move` lists, among others, `wordpress-setup.sh`, `wordpress-clone.sh`,
@@ -206,6 +213,7 @@ sudo bash ~/move/wordpress-check.sh
   `sudo rm /etc/nginx/sites-enabled/newname.se && sudo nginx -t && sudo systemctl reload nginx`.
 - **Logins or emails fail after step 5:** put the old settings back and restart the app:
   `sudo cp -a ~/move/env.production.before-move /srv/some/shared/.env.production && sudo systemctl restart some.service`.
+- **Something else is badly wrong:** ask the developers to restore the snapshot from step 3.
 - Nothing in these steps changes the database of the app, so no data needs restoring.
 
 ## After the move

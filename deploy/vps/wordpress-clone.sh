@@ -3,8 +3,8 @@
 # theme and pages). The target keeps its own database, database login, keys and PHP pool from
 # wordpress-setup.sh; it gets the source's content, settings, users, theme and plugins, with the
 # domain name replaced everywhere. Run as root after `wordpress-setup.sh <to>`:
-#   sudo bash wordpress-clone.sh theirl.net aiproduktion.se [--icon-only] [--force]
-# --icon-only: the logo is the icon without the site name (aiproduktion.se, per the guide).
+#   sudo bash wordpress-clone.sh <from> <to> [--icon-only] [--force]   (e.g. theirl.net newname.se)
+# --icon-only: the logo is the icon without the site name.
 # --force: copy again over an installed target (its database is backed up first).
 set -euo pipefail
 

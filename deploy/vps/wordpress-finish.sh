@@ -5,26 +5,22 @@
 #   sudo bash wordpress-finish.sh
 # Safe to run again (for instance after a new Brevo key): finished steps are skipped or redone.
 #
-#   1. aiproduktion.se: its own WordPress, a copy of theirl.net with the icon-only logo.
-#   2. Both sites: the must-use plugins (hardening, mail via Brevo) and the mail settings.
-#   3. nginx: aiproduktion.se's WordPress paths too (with a way back if the test fails).
-#   4. Nightly backups of both sites.
+#   2. The must-use plugins (hardening, mail via Brevo) and the mail settings.
+#   3. nginx (with a way back if the test fails).
+#   4. Nightly backups of every WordPress site.
 #   5. Checks.
+# (Step 1, a copy of theirl.net for aiproduktion.se, was removed with aiproduktion.se, Dec 2026.)
+# Only theirl.net: other domains of the client have their own nginx file (docs/move-domain.md).
 set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo "run as root (sudo)" >&2; exit 1; }
 here=$(dirname "$(readlink -f "$0")")
-sites=(theirl.net aiproduktion.se)
+sites=(theirl.net)
 for f in wordpress-setup.sh wordpress-clone.sh wordpress-backup.sh wordpress-plugins.sh fix-branding.sh nginx-some.conf \
-  nginx-some-app.conf nginx-wp-common.conf nginx-wp-theirl-net.conf nginx-wp-aiproduktion-se.conf \
+  nginx-some-app.conf nginx-wp-common.conf nginx-wp-theirl-net.conf \
   some-hardening.php some-mail.php; do
   [[ -f $here/$f ]] || { echo "missing $here/$f" >&2; exit 1; }
 done
 w() { local d=$1; shift; local s=${d//./-}; sudo -u "wp-$s" -- env HOME="/srv/wp/$d/tmp" WP_CLI_CACHE_DIR="/srv/wp/$d/tmp/wp-cli" wp --path="/srv/wp/$d/public" "$@"; }
-
-# --- 1. aiproduktion.se ------------------------------------------------------------------------------
-echo "== 1. aiproduktion.se"
-[[ -f /srv/wp/aiproduktion.se/public/wp-config.php ]] || bash "$here/wordpress-setup.sh" aiproduktion.se
-bash "$here/wordpress-clone.sh" theirl.net aiproduktion.se --icon-only
 
 # --- 2. Must-use plugins and mail settings ----------------------------------------------------------------
 echo; echo "== 2. Plugins and mail"
@@ -35,13 +31,12 @@ echo "(wordpress-check.sh tests the mail itself, in Brevo's sandbox mode)"
 echo; echo "== 3. nginx"
 stamp=$(date +%Y%m%d%H%M%S)
 cp -a /etc/nginx/sites-available/some "/etc/nginx/sites-available/some.bak-$stamp"
-for s in some-app wp-common wp-theirl-net wp-aiproduktion-se; do
+for s in some-app wp-common wp-theirl-net; do
   [[ -f /etc/nginx/snippets/$s.conf ]] && cp -a "/etc/nginx/snippets/$s.conf" "/etc/nginx/snippets/$s.conf.bak-$stamp"
 done
 install -m 644 "$here/nginx-some-app.conf" /etc/nginx/snippets/some-app.conf
 install -m 644 "$here/nginx-wp-common.conf" /etc/nginx/snippets/wp-common.conf
 install -m 644 "$here/nginx-wp-theirl-net.conf" /etc/nginx/snippets/wp-theirl-net.conf
-install -m 644 "$here/nginx-wp-aiproduktion-se.conf" /etc/nginx/snippets/wp-aiproduktion-se.conf
 install -m 644 "$here/nginx-some.conf" /etc/nginx/sites-available/some
 if nginx -t; then
   systemctl reload nginx
