@@ -2,7 +2,7 @@
 # The must-use plugins (hardening, mail via Brevo) and the mail settings for the WordPress sites named
 # on the command line; touches nothing else (no nginx, no other site). Run as root from the folder
 # holding some-hardening.php and some-mail.php:
-#   sudo bash wordpress-plugins.sh theirl.net aiproduktion.se
+#   sudo bash wordpress-plugins.sh theirl.net [other.domain ...]
 # Run it again after a new Brevo key: it rewrites each site's secrets.php from the app's settings.
 set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo "run as root (sudo)" >&2; exit 1; }

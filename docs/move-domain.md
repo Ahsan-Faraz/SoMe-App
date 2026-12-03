@@ -3,7 +3,7 @@
 Step by step: how to move the aiproduktion.se site to a new domain name on the VPS.
 
 In the steps the new name is written **`newname.se`**. Replace it everywhere with the real name
-before you run a command, and in the folder names replace the dots with dashes (`newname-se`).
+before you run a command, and in the file names replace the dots with dashes (`newname-se`).
 
 ## What moves, and what stays
 
@@ -11,9 +11,12 @@ before you run a command, and in the folder names replace the dots with dashes (
   of aiproduktion.se belong to the site `aiproduktion` in the database, not to the domain name. The
   move changes settings, not data. Members only log in once more on the new name (a login cookie
   belongs to one domain).
+- **The new name gets its own nginx file and its own certificate.** The existing nginx file and the
+  theirl.net certificate are not changed by any step, and later updates to them never touch the new
+  name's file.
 - **theirl.net is not touched** by any step.
-- **The old name keeps working** during the move, and afterwards forwards every address to the same
-  page on the new name.
+- **aiproduktion.se keeps working until the move is done.** It does not forward to the new name.
+  Afterwards the developers remove it from the server (see "After the move").
 - **Time:** about an hour of work, plus waiting for DNS and for Brevo to verify the domain (a few
   hours, sometimes up to a day). Do steps 1 and 2 first, and the rest once they are through.
 
@@ -21,7 +24,11 @@ before you run a command, and in the folder names replace the dots with dashes (
 
 - The new domain, and access to its DNS settings.
 - The client's Brevo account.
-- SSH to the VPS as `peter` (`ssh -i ~/.ssh/id_ed25519 peter@187.124.131.7`), with your sudo password.
+- Your own server login. Make your own SSH key (`ssh-keygen -t ed25519 -f ~/.ssh/some_move -C "some-vps move"`,
+  with a passphrase of your own) and send only `some_move.pub` to the developers. They create your
+  own user and give you a temporary sudo password, once, privately; at the first login
+  (`ssh -i ~/.ssh/some_move <your user>@187.124.131.7`) you choose your own. Afterwards they remove
+  the user again.
 - The app release of 27 November 2026 or later deployed on the VPS (it brings the scripts used below).
 
 ## 1. DNS for the new name
@@ -45,62 +52,71 @@ Wait for this before step 4.
 
 In Brevo: Senders, domains & dedicated IPs → Domains → Add a domain → `newname.se`. Add the DNS
 records Brevo shows you (DKIM, the Brevo code, and DMARC if asked). When Brevo says the domain is
-authenticated, add the sender `noreply@newname.se` (Senders → Add a sender).
+authenticated, add the sender `noreply@newname.se` (Senders → Add a sender). Any sender name works:
+the app sets the name on each email itself.
 
 **Check:** Brevo shows `newname.se` as authenticated. Without this, sign-up and password emails from
 the new name land in spam or never arrive.
 
 ## 3. Get the scripts into a work folder
 
+**Before this step,** tell the developers you are starting. They take a snapshot of the server (a full
+copy of everything on it, to go back to if something goes badly wrong) and confirm. Wait for their OK.
+
 On the VPS:
 
 ```
 mkdir -p ~/move && cd ~/move
-sudo cp /srv/some/current/deploy/vps/*.sh /srv/some/current/deploy/vps/*.conf \
-  /srv/some/current/deploy/vps/wp-mu-plugins/*.php /srv/some/current/deploy/wordpress/*.sh ~/move/
-sudo chown peter: ~/move/*
+sudo cp /srv/some/current/deploy/vps/*.sh /srv/some/current/deploy/vps/*.conf /srv/some/current/deploy/vps/wp-mu-plugins/*.php /srv/some/current/deploy/wordpress/*.sh ~/move/
+sudo chown "$USER": ~/move/*
 ```
 
 **Check:** `ls ~/move` lists, among others, `wordpress-setup.sh`, `wordpress-clone.sh`,
 `wordpress-plugins.sh` and `wordpress-check.sh`.
 
-## 4. The certificate
+## 4. The new name's nginx file and certificate
 
-One certificate covers every name on the server. To get it, Let's Encrypt checks the new name over
-plain http, so nginx must answer for the new name on http first. Make a copy of the nginx config, so
-you can go back:
-
-```
-sudo cp -a /etc/nginx/sites-available/some ~/move/nginx-some.before-move
-sudo nano /etc/nginx/sites-available/some
-```
-
-In the last server block (the one with `listen 80;`), add the new names to `server_name`, so the line
-reads:
+To issue a certificate, Let's Encrypt checks the new name over plain http, so nginx must answer for
+it on http first. Create the new name's own nginx file:
 
 ```
-    server_name theirl.net www.theirl.net aiproduktion.se www.aiproduktion.se newname.se www.newname.se;
+sudo nano /etc/nginx/sites-available/newname.se
 ```
 
-Save (Ctrl+O, Enter, Ctrl+X), then test, reload and get the certificate with the new names added (all
-the old names stay in it; the old name still needs it to forward):
+Paste this (with the real name), save (Ctrl+O, Enter) and exit (Ctrl+X):
 
 ```
+# newname.se: plain http goes straight to https.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name newname.se www.newname.se;
+    return 301 https://$host$request_uri;
+}
+```
+
+Switch it on, test and reload, then get the certificate (its own, named after the new domain):
+
+```
+sudo ln -s /etc/nginx/sites-available/newname.se /etc/nginx/sites-enabled/newname.se
 sudo nginx -t && sudo systemctl reload nginx
-sudo certbot certonly --nginx --expand --cert-name theirl.net -d theirl.net -d www.theirl.net -d aiproduktion.se -d www.aiproduktion.se -d newname.se -d www.newname.se
+sudo certbot certonly --nginx --cert-name newname.se -d newname.se -d www.newname.se
 ```
 
-**Check:** certbot ends with "Successfully received certificate". If it says the domain could not be
-reached, the DNS from step 1 is not through yet: wait and run the certbot command again.
+**Check:** `nginx -t` says "syntax is ok" and "test is successful", and certbot ends with
+"Successfully received certificate". If certbot says the domain could not be reached, the DNS from
+step 1 is not through yet: wait and run the certbot command again. The certificate renews itself,
+like the others on the server.
 
 ## 5. The app's settings
 
 ```
+sudo cp -a /srv/some/shared/.env.production ~/move/env.production.before-move
 sudo nano /srv/some/shared/.env.production
 ```
 
 - In `SITE_HOSTS`, add at the end: `,newname.se=aiproduktion,www.newname.se=aiproduktion`
-  (keep the `aiproduktion.se` entries for now).
+  (keep the `aiproduktion.se` entries; the developers remove them after the move).
 - In `SITE_SENDERS`, change `aiproduktion=noreply@aiproduktion.se` to `aiproduktion=noreply@newname.se`.
 
 Save (Ctrl+O, Enter, Ctrl+X), then restart the app:
@@ -121,81 +137,66 @@ cd ~/move
 sudo bash wordpress-setup.sh newname.se
 sudo bash wordpress-clone.sh aiproduktion.se newname.se --icon-only
 sudo bash wordpress-plugins.sh newname.se
-sudo sed -e 's#/srv/wp/aiproduktion.se/#/srv/wp/newname.se/#' -e 's#aiproduktion-se.sock#newname-se.sock#g' \
-  /etc/nginx/snippets/wp-aiproduktion-se.conf | sudo tee /etc/nginx/snippets/wp-newname-se.conf >/dev/null
+sudo sed -e 's#/srv/wp/aiproduktion.se/#/srv/wp/newname.se/#' -e 's#aiproduktion-se.sock#newname-se.sock#g' /etc/nginx/snippets/wp-aiproduktion-se.conf | sudo tee /etc/nginx/snippets/wp-newname-se.conf >/dev/null
 ```
 
-Leave out `--icon-only` if the new name should show the icon and the name as its logo.
+With `--icon-only` the header shows only the square icon; without it, the icon with the domain name
+next to it. The logo can be changed later in WordPress, under Appearance → Customize.
 `wordpress-setup.sh` restarts the WordPress database for a few seconds; visitors still get the pages
 from the page cache meanwhile, and the app is not affected.
 
-**Check:** the last lines of `wordpress-clone.sh` show `https://newname.se` and the five pages, and
-`wordpress-plugins.sh` says `newname.se: mail on, from noreply@newname.se`. The nightly backups pick
+**Check:** the last lines of `wordpress-clone.sh` show `https://newname.se` and the five pages,
+`wordpress-plugins.sh` says `newname.se: mail on, from noreply@newname.se`, and
+`grep -c aiproduktion /etc/nginx/snippets/wp-newname-se.conf` prints `0`. The nightly backups pick
 up the new site by themselves.
 
-## 7. nginx: the new name serves, the old name forwards
+## 7. nginx: the new name serves the site
+
+Open the new name's file again:
 
 ```
-sudo nano /etc/nginx/sites-available/some
+sudo nano /etc/nginx/sites-available/newname.se
 ```
 
-Two changes:
-
-**a.** In the server block that starts with `# aiproduktion.se:`, change the two lines
+Add this below the block from step 4, save and exit:
 
 ```
-    server_name aiproduktion.se www.aiproduktion.se;
-    ...
-    include snippets/wp-aiproduktion-se.conf;
-```
-
-to
-
-```
-    server_name newname.se www.newname.se;
-    ...
-    include snippets/wp-newname-se.conf;
-```
-
-**b.** Right after that server block (after its closing `}`), add a block for the old name:
-
-```
-# aiproduktion.se: moved to newname.se; every address forwards to the same page there.
+# newname.se: the site (the app, and WordPress on its own paths).
 server {
     listen 443 ssl;
     listen [::]:443 ssl;
     http2 on;
-    server_name aiproduktion.se www.aiproduktion.se;
+    server_name newname.se www.newname.se;
 
-    ssl_certificate /etc/letsencrypt/live/theirl.net/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/theirl.net/privkey.pem;
+    ssl_certificate /etc/letsencrypt/live/newname.se/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/newname.se/privkey.pem;
     include /etc/letsencrypt/options-ssl-nginx.conf;
     ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
 
-    return 301 https://newname.se$request_uri;
+    include snippets/some-app.conf;
+    include snippets/wp-newname-se.conf;
 }
 ```
 
-Save, then test and reload:
+Then test and reload:
 
 ```
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
 **Check:** `nginx -t` says "syntax is ok" and "test is successful". If it shows an error, nothing
-has changed yet: fix the line it names, or go back with
-`sudo cp -a ~/move/nginx-some.before-move /etc/nginx/sites-available/some`.
+has changed yet: fix the line it names (usually a missing `;` or `}`) and run it again.
 
 ## 8. Check everything
 
 In a browser (a private window, so no old login is used):
 
-1. `https://newname.se/` opens the WordPress home page with the right logo, and Get started opens the
-   app's sign-up.
+1. `https://newname.se/` and `https://www.newname.se/` open the WordPress home page with the right
+   logo and a padlock, and Get started opens the app's sign-up.
 2. `https://newname.se/<a community>` opens the community; log in with an existing login.
 3. Sign up with a new test address: the code arrives from `noreply@newname.se`.
-4. `https://aiproduktion.se/<a community>` lands on the same page on `newname.se`.
-5. `https://newname.se/wp-login.php`: log in to WordPress with your usual login.
+4. `https://newname.se/wp-login.php`: log in to WordPress with your usual login.
+5. `https://theirl.net/` works as before.
 
 On the VPS:
 
@@ -207,35 +208,27 @@ sudo bash ~/move/wordpress-check.sh
 
 ## If something goes wrong
 
-- **The site does not open after step 4 or 7:** put the old nginx config back and reload:
-  `sudo cp -a ~/move/nginx-some.before-move /etc/nginx/sites-available/some && sudo nginx -t && sudo systemctl reload nginx`.
-- **Logins or emails fail after step 5:** undo the two changes in `.env.production` and restart the
-  app (`sudo systemctl restart some.service`).
+- **The new name does not work after step 4 or 7:** switch its file off and reload; nothing else on
+  the server depends on it:
+  `sudo rm /etc/nginx/sites-enabled/newname.se && sudo nginx -t && sudo systemctl reload nginx`.
+- **Logins or emails fail after step 5:** put the old settings back and restart the app:
+  `sudo cp -a ~/move/env.production.before-move /srv/some/shared/.env.production && sudo systemctl restart some.service`.
+- **Something else is badly wrong:** ask the developers to restore the snapshot from step 3.
 - Nothing in these steps changes the database of the app, so no data needs restoring.
 
-## Good to know after the move
+## After the move
 
-- The repo's nginx config (`deploy/vps/nginx-some.conf`) still has the old name. Don't run
-  `wordpress-finish.sh` or `wordpress-switch.sh` from it any more: they install that config and would
-  undo step 7. Update the repo's nginx files to match the server first.
+- **aiproduktion.se is removed by the developers** (tell them when the move is done): its entries in
+  `SITE_HOSTS`, its nginx block and names, its names in the theirl.net certificate, and its WordPress.
+  Remove its DNS records only after they confirm the certificate is done: a certificate can only renew
+  while every name in it still points at the server.
+- **The new name's nginx file is yours.** The developers' scripts and deploys never change it. It uses
+  three shared pieces that stay up to date by themselves: `snippets/some-app.conf` (the app),
+  `snippets/wp-common.conf` and `snippets/wp-page.conf` (WordPress), and the login limit and page cache
+  defined in the main nginx file.
+- Deploys of new app versions change neither nginx nor `.env.production`; the new name gets every
+  update automatically.
 - `wordpress-check.sh` and the nightly backups find every site by themselves, the new one included.
 - To renew the mail key for the new site later: `sudo bash ~/move/wordpress-plugins.sh newname.se`.
-
-## 9. Later: switching the old name off
-
-After a few months, when links and installed apps have moved on:
-
-1. Remove the `aiproduktion.se` entries from `SITE_HOSTS` and restart the app.
-2. Remove the forwarding block (7b) and the old names from the port 80 block (step 4), then test and
-   reload nginx.
-3. Remove the old WordPress: `sudo systemctl disable --now wp-cron-aiproduktion-se.timer`, delete
-   `/etc/systemd/system/wp-cron-aiproduktion-se.*`,
-   `/srv/wp/aiproduktion.se`, `/etc/php/8.5/fpm/pool.d/aiproduktion-se.conf` (then
-   `sudo systemctl reload php8.5-fpm`), `/etc/nginx/snippets/wp-aiproduktion-se.conf`, and the database
-   (`sudo mariadb -e "DROP DATABASE wp_aiproduktion_se; DROP USER 'wp_aiproduktion_se'@'localhost';"`).
-4. Renew the certificate without the old names: the certbot command from step 4 without
-   `--expand` and without `-d aiproduktion.se -d www.aiproduktion.se` (certbot asks you to confirm).
-5. The old site's backups in `/srv/wp-backups/aiproduktion.se` can be kept or deleted.
-
-Installed phone apps belong to the old name: members open the new address once and add it to the
-home screen again.
+- Installed phone apps belong to the old name: members open the new address once and add it to the
+  home screen again.

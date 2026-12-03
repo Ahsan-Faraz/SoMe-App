@@ -4,7 +4,8 @@ import Link from 'next/link'
 import { useState, useTransition, type FormEvent } from 'react'
 import { buttonClass } from '@/components/ui/Button'
 import { t } from '@/lib/i18n'
-import { createCommunityAction, setCommunityAdminAction } from '../actions'
+import { USERNAME_MAX, USERNAME_MIN } from '@/lib/limits'
+import { addCommunityAdminAction, createCommunityAction, setCommunityAdminAction, type PlatformResult } from '../actions'
 import { HEADLINE_MAX, NAME_MAX, type PlatformCommunity } from '../types'
 
 const field = 'h-11 w-full min-w-0 rounded-xl border border-line-strong bg-canvas px-3 text-[16px] text-ink outline-none focus:border-accent'
@@ -31,10 +32,13 @@ export function PlatformCommunities({ communities }: { communities: PlatformComm
   )
 }
 
+// A new community with its first admin: a login of this domain (by email) and their username there.
 function CreateCommunity() {
   const [slug, setSlug] = useState('')
   const [name, setName] = useState('')
   const [headline, setHeadline] = useState('')
+  const [adminEmail, setAdminEmail] = useState('')
+  const [adminUsername, setAdminUsername] = useState('')
   const [error, setError] = useState('')
   const [pending, startTransition] = useTransition()
 
@@ -42,7 +46,7 @@ function CreateCommunity() {
     event.preventDefault()
     setError('')
     startTransition(async () => {
-      const result = await createCommunityAction(slug, name, headline)
+      const result = await createCommunityAction(slug, name, headline, adminEmail, adminUsername)
       if (result) {
         setError(result.error)
         return
@@ -50,6 +54,8 @@ function CreateCommunity() {
       setSlug('')
       setName('')
       setHeadline('')
+      setAdminEmail('')
+      setAdminUsername('')
     })
   }
 
@@ -69,6 +75,35 @@ function CreateCommunity() {
         {t.platform.headline}
         <input value={headline} maxLength={HEADLINE_MAX} onChange={(event) => setHeadline(event.target.value)} className={field} />
       </label>
+      <label className="grid gap-1.5 text-[14px] font-semibold">
+        {t.platform.adminEmail}
+        <span className="font-normal text-ink-soft">{t.platform.adminEmailHint}</span>
+        <input
+          type="email"
+          value={adminEmail}
+          required
+          maxLength={320}
+          onChange={(event) => setAdminEmail(event.target.value)}
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          className={field}
+        />
+      </label>
+      <label className="grid gap-1.5 text-[14px] font-semibold">
+        {t.platform.adminUsername}
+        <input
+          value={adminUsername}
+          required
+          minLength={USERNAME_MIN}
+          maxLength={USERNAME_MAX}
+          onChange={(event) => setAdminUsername(event.target.value)}
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          className={field}
+        />
+      </label>
       {error ? (
         <p role="alert" className="text-[15px] font-semibold text-danger">
           {error}
@@ -81,20 +116,31 @@ function CreateCommunity() {
   )
 }
 
-// One community: its address, members, admins (each removable), and "Make admin" by username.
+// One community: its address, members, admins (each removable), and "Make admin" by a member's
+// username or by a login's email (usernames have no "@"). An email shows a second field for the
+// username the person gets if they have no account in the community yet.
 function CommunityRow({ community }: { community: PlatformCommunity }) {
-  const [username, setUsername] = useState('')
+  const [who, setWho] = useState('')
+  const [newUsername, setNewUsername] = useState('')
   const [error, setError] = useState('')
   const [pending, startTransition] = useTransition()
+  const byEmail = who.includes('@')
 
-  const setAdmin = (name: string, admin: boolean) => {
+  const run = (action: () => Promise<PlatformResult>, done?: () => void) => {
     setError('')
     startTransition(async () => {
-      const result = await setCommunityAdminAction(community.id, name, admin)
+      const result = await action()
       if (result) setError(result.error)
-      else if (admin) setUsername('')
+      else done?.()
     })
   }
+  const clear = () => {
+    setWho('')
+    setNewUsername('')
+  }
+  const removeAdmin = (name: string) => run(() => setCommunityAdminAction(community.id, name, false))
+  const makeAdmin = () =>
+    run(() => (byEmail ? addCommunityAdminAction(community.id, who, newUsername) : setCommunityAdminAction(community.id, who, true)), clear)
 
   return (
     <li className="grid gap-3 rounded-2xl border border-line p-4">
@@ -115,7 +161,7 @@ function CommunityRow({ community }: { community: PlatformCommunity }) {
                 <button
                   type="button"
                   disabled={pending}
-                  onClick={() => setAdmin(admin, false)}
+                  onClick={() => removeAdmin(admin)}
                   aria-label={t.platform.removeAdmin(admin)}
                   className="grid size-7 place-items-center rounded-full text-muted hover:bg-soft-hover hover:text-danger disabled:opacity-50"
                 >
@@ -131,22 +177,42 @@ function CommunityRow({ community }: { community: PlatformCommunity }) {
       <form
         onSubmit={(event) => {
           event.preventDefault()
-          setAdmin(username, true)
+          makeAdmin()
         }}
-        className="flex gap-2"
+        className="grid gap-2"
       >
-        <input
-          value={username}
-          required
-          onChange={(event) => setUsername(event.target.value)}
-          placeholder={t.platform.username}
-          aria-label={t.platform.username}
-          autoCapitalize="none"
-          className={field}
-        />
-        <button type="submit" disabled={pending} className="h-11 shrink-0 rounded-xl bg-rail px-4 text-[15px] font-semibold text-ink hover:bg-soft-hover disabled:opacity-50">
-          {t.platform.makeAdmin}
-        </button>
+        <div className="flex gap-2">
+          <input
+            value={who}
+            required
+            maxLength={320}
+            onChange={(event) => setWho(event.target.value)}
+            placeholder={t.platform.usernameOrEmail}
+            aria-label={t.platform.usernameOrEmail}
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            className={field}
+          />
+          <button type="submit" disabled={pending} className="h-11 shrink-0 rounded-xl bg-rail px-4 text-[15px] font-semibold text-ink hover:bg-soft-hover disabled:opacity-50">
+            {t.platform.makeAdmin}
+          </button>
+        </div>
+        {byEmail ? (
+          <label className="grid gap-1.5 text-[14px] font-semibold">
+            {t.platform.newUsername}
+            <span className="font-normal text-ink-soft">{t.platform.newUsernameHint}</span>
+            <input
+              value={newUsername}
+              maxLength={USERNAME_MAX}
+              onChange={(event) => setNewUsername(event.target.value)}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              className={field}
+            />
+          </label>
+        ) : null}
       </form>
       {error ? (
         <p role="alert" className="text-[15px] font-semibold text-danger">

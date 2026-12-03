@@ -27,6 +27,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           community_id: string
           notes?: string | null
@@ -76,6 +77,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           body?: string
           community_id: string
@@ -86,7 +88,7 @@ export type Database = {
           photo_id?: string | null
           place?: string
           published_at?: string
-          search_text?: string
+          search_text?: never
           updated_at?: string | null
           user_id: string
         }
@@ -100,7 +102,7 @@ export type Database = {
           photo_id?: string | null
           place?: string
           published_at?: string
-          search_text?: string
+          search_text?: never
           updated_at?: string | null
           user_id?: string
         }
@@ -135,6 +137,7 @@ export type Database = {
           since: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           album_id: string
           failures: number
@@ -163,6 +166,7 @@ export type Database = {
           until: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           album_id: string
           until: string
@@ -190,6 +194,7 @@ export type Database = {
           photo_id: string
           position: number
         }
+        ComputedFields: never
         Insert: {
           album_id: string
           community_id: string
@@ -228,6 +233,7 @@ export type Database = {
           owner_id: string
           password_hash: string | null
         }
+        ComputedFields: never
         Insert: {
           community_id: string
           created_at?: string
@@ -271,6 +277,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           chat_id?: string | null
           community_id: string
@@ -341,6 +348,7 @@ export type Database = {
           community_id: string
           created_at: string
         }
+        ComputedFields: never
         Insert: {
           blocked_id: string
           blocker_id: string
@@ -380,6 +388,7 @@ export type Database = {
           user_id: string
           visible_from_seq: number
         }
+        ComputedFields: never
         Insert: {
           chat_id: string
           community_id: string
@@ -447,6 +456,7 @@ export type Database = {
           state_label_3: string | null
           visible_in_search: boolean
         }
+        ComputedFields: never
         Insert: {
           allow_commenting?: boolean
           allow_post_editing?: boolean
@@ -570,6 +580,7 @@ export type Database = {
           state_label_2: string | null
           state_label_3: string | null
         }
+        ComputedFields: never
         Insert: {
           about?: string[]
           about_path?: string | null
@@ -650,17 +661,18 @@ export type Database = {
           community_id: string
           created_at: string
           id: string
-          label: Json
+          label: NonNullable<Json>
           list: string
           parent_id: string | null
           position: number
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           community_id: string
           created_at?: string
           id?: string
-          label: Json
+          label: NonNullable<Json>
           list: string
           parent_id?: string | null
           position: number
@@ -670,7 +682,7 @@ export type Database = {
           community_id?: string
           created_at?: string
           id?: string
-          label?: Json
+          label?: NonNullable<Json>
           list?: string
           parent_id?: string | null
           position?: number
@@ -704,6 +716,7 @@ export type Database = {
           on_date: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           body?: string
           chat_id: string
@@ -751,6 +764,7 @@ export type Database = {
           headline: string
           n: number
         }
+        ComputedFields: never
         Insert: {
           body?: string
           chat_id: string
@@ -782,6 +796,7 @@ export type Database = {
           site: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -804,6 +819,7 @@ export type Database = {
           user_id: string
           version: string
         }
+        ComputedFields: never
         Insert: {
           community_id: string
           given_at?: string
@@ -830,7 +846,7 @@ export type Database = {
       }
       members: {
         Row: {
-          ad_filter: Json
+          ad_filter: NonNullable<Json>
           can_create_groups: boolean
           community_id: string
           country_id: string | null
@@ -844,15 +860,16 @@ export type Database = {
           place: string | null
           role: string
           score: number
-          search_filter: Json
+          search_filter: NonNullable<Json>
           state: string
           status_id: string | null
           user_id: string
           username: string
           visible_in_search: boolean
         }
+        ComputedFields: never
         Insert: {
-          ad_filter?: Json
+          ad_filter?: NonNullable<Json>
           can_create_groups?: boolean
           community_id: string
           country_id?: string | null
@@ -866,7 +883,7 @@ export type Database = {
           place?: string | null
           role?: string
           score?: number
-          search_filter?: Json
+          search_filter?: NonNullable<Json>
           state?: string
           status_id?: string | null
           user_id: string
@@ -874,7 +891,7 @@ export type Database = {
           visible_in_search?: boolean
         }
         Update: {
-          ad_filter?: Json
+          ad_filter?: NonNullable<Json>
           can_create_groups?: boolean
           community_id?: string
           country_id?: string | null
@@ -888,7 +905,7 @@ export type Database = {
           place?: string | null
           role?: string
           score?: number
-          search_filter?: Json
+          search_filter?: NonNullable<Json>
           state?: string
           status_id?: string | null
           user_id?: string
@@ -944,11 +961,12 @@ export type Database = {
           edited_at: string | null
           kind: string
           photo_id: string | null
-          reactions: Json
+          reactions: NonNullable<Json>
           reply_snippet: string | null
           reply_to_seq: number | null
           seq: number
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           body?: string | null
@@ -959,7 +977,7 @@ export type Database = {
           edited_at?: string | null
           kind?: string
           photo_id?: string | null
-          reactions?: Json
+          reactions?: NonNullable<Json>
           reply_snippet?: string | null
           reply_to_seq?: number | null
           seq: number
@@ -974,7 +992,7 @@ export type Database = {
           edited_at?: string | null
           kind?: string
           photo_id?: string | null
-          reactions?: Json
+          reactions?: NonNullable<Json>
           reply_snippet?: string | null
           reply_to_seq?: number | null
           seq?: number
@@ -1019,6 +1037,7 @@ export type Database = {
           subject_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           body?: string
@@ -1067,6 +1086,7 @@ export type Database = {
           thumb_path: string
           width: number | null
         }
+        ComputedFields: never
         Insert: {
           bucket: string
           community_id: string
@@ -1109,6 +1129,7 @@ export type Database = {
         Row: {
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           user_id: string
         }
@@ -1124,16 +1145,17 @@ export type Database = {
           created_at: string
           field_id: string
           id: string
-          label: Json
+          label: NonNullable<Json>
           position: number
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           community_id: string
           created_at?: string
           field_id: string
           id?: string
-          label: Json
+          label: NonNullable<Json>
           position: number
         }
         Update: {
@@ -1142,7 +1164,7 @@ export type Database = {
           created_at?: string
           field_id?: string
           id?: string
-          label?: Json
+          label?: NonNullable<Json>
           position?: number
         }
         Relationships: [
@@ -1165,13 +1187,14 @@ export type Database = {
           id: string
           key: string
           kind: string
-          label: Json
+          label: NonNullable<Json>
           max_length: number | null
           on_card: boolean
           position: number
           required: boolean
           searchable: boolean
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           community_id: string
@@ -1181,7 +1204,7 @@ export type Database = {
           id?: string
           key: string
           kind: string
-          label: Json
+          label: NonNullable<Json>
           max_length?: number | null
           on_card?: boolean
           position: number
@@ -1197,7 +1220,7 @@ export type Database = {
           id?: string
           key?: string
           kind?: string
-          label?: Json
+          label?: NonNullable<Json>
           max_length?: number | null
           on_card?: boolean
           position?: number
@@ -1220,6 +1243,7 @@ export type Database = {
           community_id: string
           position: number
         }
+        ComputedFields: never
         Insert: {
           builtin: string
           community_id: string
@@ -1248,6 +1272,7 @@ export type Database = {
           linked_user_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           comment?: string | null
           community_id: string
@@ -1287,6 +1312,7 @@ export type Database = {
           substatus_id: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           birth_date: string
           community_id: string
@@ -1327,6 +1353,7 @@ export type Database = {
           substatus_id: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           community_id: string
           field_id: string
@@ -1387,6 +1414,7 @@ export type Database = {
           value_photo_id: string | null
           value_text: string | null
         }
+        ComputedFields: never
         Insert: {
           community_id: string
           field_id: string
@@ -1449,6 +1477,7 @@ export type Database = {
           key_hash: string
           since: string
         }
+        ComputedFields: never
         Insert: {
           bucket: string
           hits: number
@@ -1472,6 +1501,7 @@ export type Database = {
           seq: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           chat_id: string
           community_id: string
@@ -1513,6 +1543,7 @@ export type Database = {
           status_id: string
           substatus_id: string
         }
+        ComputedFields: never
         Insert: {
           community_id: string
           count: number
@@ -1553,6 +1584,10 @@ export type Database = {
       ad_view: { Args: { p_ad: string; p_community: string }; Returns: Json }
       add_album_photo: {
         Args: { p_album: string; p_community: string; p_photo: Json }
+        Returns: Json
+      }
+      add_community_admin: {
+        Args: { p_community: string; p_email: string; p_username: string }
         Returns: Json
       }
       add_profile_photo: {
@@ -1643,6 +1678,17 @@ export type Database = {
             Args: { p_headline: string; p_name: string; p_slug: string }
             Returns: string
           }
+      create_community_with_admin: {
+        Args: {
+          p_admin_email: string
+          p_admin_username: string
+          p_headline: string
+          p_name: string
+          p_site: string
+          p_slug: string
+        }
+        Returns: string
+      }
       decide_application: {
         Args: { p_application: string; p_decision: string }
         Returns: Json
@@ -1882,7 +1928,7 @@ export type Database = {
       }
       platform_communities:
         | {
-            Args: never
+            Args: Record<PropertyKey, never>
             Returns: {
               admins: string[]
               direct_join: boolean
