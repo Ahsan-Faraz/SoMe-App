@@ -581,3 +581,80 @@ Built with: migrations `20261117120000_feedback_261115.sql` and `20261117130000_
 Built with: migration `20261203120000_community_admin_by_email.sql` (only adds: `private.appoint_admin`, `add_community_admin`, `create_community_with_admin`; `create_community` and `set_community_admin` stay for the older build). The login lookup is two key lookups (community primary key, `logins_site_email_uq`). Tests `27_community_admin.test.sql` (24).
 
 **Browser test (3 Dec, dev server, dev database, throwaway logins removed after):** passed: an email with no login is refused and creates nothing; create with an email in capitals makes the community with its admin, listed at once; the join page of a community with no statuses shows the "not open yet" text, Biking Stockholm still shows the form; "Make admin" by email shows the username field, asks for a username, refuses a taken one, then appoints; the new admin opens chats, their profile, the admin screen and the profile builder with no console errors.
+
+## Step 22 — Client feedback 261204, group 1 (no database change)
+
+- **iPhone "browser sheet" (X and a browser bar) in the installed app:** iOS opens it for any page outside the app's scope or on another host. Both manifests now have scope `/` and a fixed `id` (= the old start_url, so installed apps stay the same app). `deploy/vps/nginx-some.conf`: `www.theirl.net` redirects to `theirl.net` (one host). Applied on the server by hand.
+- **Camera:** opens on the front (selfie) camera, preview mirrored, photo saved unmirrored; a switch button when the phone has more than one camera.
+- **Start page:** one image only, the admin's; the second built-in picture is gone (the join page shows the admin's image too).
+- **Headers:** Chats uses the shared header (title in the middle, like Profiles and Ads); your own icon at the left of Chats, Profiles and Ads (hidden on wide screens, where the side rail has it). With `leading`, `ScreenHeader`'s sides grow with their buttons and share the rest, so the title stays centred and nothing is cut off.
+- **Chats:** your own icon in a chat opens your profile; a DM in the chat list takes its colour from the other person, so one person has one colour everywhere.
+- Tested on dev (phone and desktop sizes): manifests, one image, titles centred at 185–188 of 375 px with no overflow, own icon links, colours match, no console or server errors; production build passes. The camera and the iPhone sheet need a real iPhone on theirl.net after deploy.
+
+## Step 23 — Client feedback 261204, group 2: the application screen
+
+- **Community settings:** four application texts, one above each part of the screen (`application_text` plus new `application_text_2..4`).
+- **Application screen (`/{community}/pending`, `CommunityApplication`):** the message, then the camera photo (and ID photo when asked for; camera only, no upload), then the real names, then "Create your profile". That button is active once the parts the community asks for are filled in; it saves them as a draft and opens the profile. There is no Apply button.
+- **Sending:** "Save profile" sends the application when the profile's required fields and the parts are complete (`send_application`, called by `saveApplyingProfileAction`), then returns to the application screen, which says "Application waiting for approval" and shows "Show admin messages" once an admin has written. Every part stays editable until an admin decides (`save_application`: a sent application must stay complete).
+- Built with: migration `20261204120000_application_screen.sql` (only adds: 3 columns, `application_drafts`, `application_screen`, `save_application`, `send_application`; `save_community_settings` takes an optional `application_texts`; `submit_application` and `my_application` stay for the older build). Tests `28_application_screen.test.sql` (28, passing on dev).
+- **Review (5 Dec):** the pending page loads the profile schema in the same parallel batch as the rest (it was a second round trip). Every lookup uses an existing key or index (`applications_member`, the draft's primary key).
+- **Browser test (5 Dec, dev server, dev database):** passed together with groups 3 and 4, see step 24.
+
+## Step 24 — Client feedback 261204, groups 3 and 4
+
+- **Email when an admin writes to an applicant:** after a community admin's first post in an open DM, the thread asks the server once (`notifyApplicantAction`). `applicant_notice` answers only to an admin who has just posted there (the newest 5 posts, read on the `(chat_id, seq)` key), and only for someone still applying, at most once per applicant per 3 hours (`private.applicant_notices`). The email (Brevo, after the response) says an admin wrote and links to the login; the message itself stays in the app.
+- **Welcome message:** a new "Welcome message" in Community settings (`communities.welcome_message`). On approval it is posted in the new member's DM with the approving admin, as that admin, so they can answer (`private.welcome_dm`, inside the approval transaction). With direct join No-reply posts it. Nothing is posted when it is empty or the two have blocked each other. `decide_application`, `submit_application` and `send_application` are extended in place (the same rewrite as earlier steps), so the older build gets it too.
+- **Filter:** searchable fields are grouped like the profile: the main fields first, then a heading per sub-status (The Man, The Woman, ...) in the builder's order (`filterSections`). A field asked of several people is listed once.
+- **Join always makes a new user:** logged in, `/join` and `/{community}/join` no longer redirect. They say who you are and offer "Log out", plus a link to your communities, application or chats. A login with no account in the community still gets the short join form (from `/communities`).
+- **WordPress:** `/terms` is a WordPress page on theirl.net (`nginx-wp-theirl-net.conf`; `terms` reserved for communities). With `WORDPRESS_TERMS_SITES=theirl` the start page links to it and the app's `/{community}/terms` redirects there. Every other site keeps the app's page. Privacy terms stay in the app (members agree to versions of them). `deploy/wordpress/add-terms-login.sh theirl.net` adds the page, "Log in" in the header menu and "Terms of use" in the footer, without resetting the pages Peter edited. `apply-content.sh` includes them for new sites.
+- Built with: migration `20261205120000_admin_messages.sql` (pushed to dev) and tests `29_admin_messages.test.sql` (18, passing; 28 still passes). Types regenerated. The full suite passes except `02_profile_builder` (8 checks), which compares against Biking Stockholm's original seed data that has since been edited on dev (an extra district, a "Test" choice, an extra Status, "The Kid"); none of it is touched here. Typecheck and production build pass.
+- **Browser test (5 Dec, dev server, dev database, throwaway admin and applicant, removed after):**
+  - Settings: texts 2–4 and the welcome message save.
+  - Application: the texts show, the camera part hides when the picture is off, and "Create your profile" opens the profile.
+  - Save profile: with a required field empty it saves and stays with the message; when complete it sends and returns to "Application waiting for approval" (database: pending, draft gone).
+  - After sending: an edit saves, and emptying a required part is refused.
+  - Admin DM: the email is recorded and Brevo accepts it.
+  - The applicant sees "Show admin messages" and the admin sees the edited application.
+  - Approve: the welcome message is posted by the admin in their chat, and the new member lands on Chats with it.
+  - Filter: "The Man" section and its fields; a filter in it saves.
+  - Both Join pages show the logged-in notice, and Log out leads to the empty form.
+  - Terms links stay on the app's page without the setting.
+  - No console or server errors.
+- One fix from the test: "My stars" sat right after the last person's section and looked like part of it; it now comes before the sections.
+- **Go-live steps for groups 3–4:** add `WORDPRESS_TERMS_SITES=theirl` to the VPS env, copy the nginx WordPress snippet and reload, then run `add-terms-login.sh` on the server.
+
+## Step 25 — Client feedback 261205
+
+- **Both start page images by the admin:** Community settings → start page has "Top image" and "Second image". Each has a preview, "Choose image" and "Use built-in picture". Both upload on Save, at the same time (`uploadStartImage`). The second image falls back to `/community/ride.png`.
+- **Start page layout:** on a computer, the second image sits beside the info text again, with the "Admin-approved members" badge. On a phone it comes after all the info paragraphs, before the Privacy and Terms links.
+- **Default colour scheme:** a new "Colour scheme" setting (Dark / Light / Follow the phone, `communities.color_scheme`, default dark). A visitor with no choice of their own sees the community's default. Their own pick (the toggle or the picker) always wins. The default is remembered per community on the device (`some:theme-default:{slug}`), so from the second visit on the first paint is right. On the very first visit, a community whose setting is not dark is painted dark for a moment, then switches. Site pages (login, join, the community list) still follow the phone. The picker now stores "System" as a choice too, so it counts as the member's own pick.
+- **Not done (client: "don't do now"):** the same blue for users with no picture in the chat list as inside a chat.
+- Built with: migration `20261206120000_start_images_theme.sql` (only adds: `color_scheme` column, `save_start_page` returning the replaced files; `save_community_settings` takes an optional `color_scheme`; `save_community_start` stays for the older build). Tests `30_start_images_theme.test.sql` (13, passing on dev). Types regenerated. Typecheck and production build pass.
+- **Browser test (dev server, dev database):**
+  - Desktop: the second image is beside the text, with the badge.
+  - Phone: the image comes after the three paragraphs.
+  - Colour scheme: with the phone set to light, the community is dark, while `/login` follows the phone (light). The toggle makes it light, and it stays light after a reload. With the setting at Light and the phone dark, the page is light. The setting was put back to dark afterwards.
+  - No console errors.
+  - Not covered in the browser: the settings form itself (it needs an admin login) and picking a file (the pane has no file picker). The database side of both is covered by test 30.
+
+## Step 26 — Client feedback 261205, second part
+
+- **Profile pictures and the ad editor on a phone:** the profile form and the ad editor were wider than the screen. A grid column sized itself by a picture or a long choice (iPhone Safari does this with full-width pictures), and the "Save profile" button grew with it. The columns are now `minmax(0, 1fr)` (`grid-cols-1`), and the fields, pictures and pickers can shrink (`min-w-0`). Changed: `ProfileEditor`, `FieldInput` (`control`, `fieldLabel`), `FullPhoto`, `PhotoField`, `ProfileImage`, `AdEditor`, `MultiSelect`.
+- **"Visible in group list":** a new group setting (`chats.listed`, off for new groups). Such a group shows under "Find new user/group" from the start, under "Groups", before anything is typed, while the Groups filter is on. Only groups the member is not in are shown, up to 50, in name order (`listed_groups`, on a partial index of the listed groups only). The setting is greyed out while "Group visible in search" is off, and a hidden group is never listed. The page loads the list in the same parallel batch as the profile schema.
+- Built with: migration `20261207120000_group_list.sql` (only adds: column, partial index, `listed_groups`; `save_group` and `group_settings` are replaced with the same arguments and result, and the older build's saves keep the value). Tests `31_group_list.test.sql` (8, passing on dev). Types regenerated. Typecheck and production build pass.
+- **Browser test (dev server, dev database, Biking Stockholm admin, phone width 375 px):**
+  - Own profile: the picture is 335 px and "Save profile" is 323 px. Nothing on the page is wider than the screen.
+  - Editing an ad: the picture is 343 px. Nothing in the form is wider than the screen.
+  - Test group 4: "Visible in group list" was ticked and saved, and the database shows it set. A member who is not in the group (checked as that member in the database) gets it from `listed_groups`. The admin is in every group, so their own "Find new" screen correctly shows only the hint.
+  - No console errors.
+  - Not covered: the iPhone Safari layout itself (Chrome does not show that bug), and the list on screen for a member who is not in the group.
+- **Community settings, browser test (dev, Biking Stockholm admin, phone width):**
+  - Colour scheme: Light was saved through the form, and the start page then opened light on a phone set to dark. Dark was saved back, and the remembered default switched to dark at once.
+  - Second image: a test picture was chosen. Picking a file was simulated in the page, because the pane has no file picker. It previewed and saved, it was uploaded to `{community}/start/`, and on the phone it showed after all the info text. "Use built-in picture" then saved, the community's `about_path` was cleared, and the uploaded file was deleted from Storage.
+  - Fix from the test: the "Application texts" heading overlapped its hint text, because a legend sits outside the fieldset's grid and the hint had a negative margin. The hint now has its own space.
+  - Biking Stockholm was left as before: colour scheme dark, both built-in pictures.
+- **Group list on screen (dev, admin):** a temporary listed group run by another member was added in the database, and deleted after.
+  - Phone and desktop: it shows under "Groups" on "Find new user/group" before anything is typed. It goes away when the Groups filter is off.
+  - Search still works: "test" finds a user, and "temp" finds the group. Clearing the search brings the list back. Tapping the group opens its application page.
+  - Group setup: with "Group visible in search" off, "Visible in group list" is greyed out and unticked. Turning search back on restores it.
+  - Test group 4 was unticked again through the form. No group in Biking Stockholm is listed now, and there are no console errors.

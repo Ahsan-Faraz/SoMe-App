@@ -3,11 +3,7 @@
 import { refresh } from 'next/cache'
 import { headers } from 'next/headers'
 import { after } from 'next/server'
-import { getViewer } from '@/features/auth/queries'
 import { getCommunity } from '@/features/communities/queries'
-import { getProfileSchema } from '@/features/fields/queries'
-import { getProfile } from '@/features/profiles/queries'
-import { missingRequired } from '@/features/profiles/required'
 import type { UploadedPhoto } from '@/features/profiles/photo'
 import { sendEmail } from '@/lib/email'
 import { isBool, isRecord, isUuid } from '@/lib/guards'
@@ -25,38 +21,39 @@ export type MembershipResult = { error: string } | undefined
 
 export type ApplicationInput = { photo: UploadedPhoto | null; idPhoto: UploadedPhoto | null; message: string; realNames: string[] }
 
-// A25: apply to the community, once. The images are already in the private bucket.
-export async function submitApplicationAction(slug: string, input: ApplicationInput): Promise<MembershipResult> {
-  if (!isApplicationInput(input)) return { error: t.apply.missing }
+// A25 (client feedback 261204): save the community application's parts. Before sending they are a
+// draft; "Save profile" sends it (saveApplyingProfileAction). After sending they stay editable until
+// an admin decides. Only the parts that changed are sent: a key left out keeps its value, a photo
+// null removes it. New images are already in the private bucket; replaced ones go from Storage.
+export type ApplicationPatch = { message?: string; realNames?: string[]; photo?: UploadedPhoto | null; idPhoto?: UploadedPhoto | null }
+
+export async function saveApplicationAction(slug: string, patch: ApplicationPatch): Promise<MembershipResult> {
+  if (!isApplicationPatch(patch)) return { error: t.apply.missing }
   const community = await getCommunity(slug)
   if (!community) return { error: t.common.error }
 
   const supabase = await createClient()
-  const { error } = await supabase.rpc('submit_application', {
+  const { data, error } = await supabase.rpc('save_application', {
     p_community: community.id,
     p_application: {
-      ...(input.photo ? { photo: photoJson(input.photo) } : {}),
-      ...(input.idPhoto ? { id_photo: photoJson(input.idPhoto) } : {}),
-      message: input.message.trim(),
-      real_name_1: input.realNames[0]?.trim() ?? '',
-      real_name_2: input.realNames[1]?.trim() ?? '',
+      ...(patch.message !== undefined ? { message: patch.message.trim() } : {}),
+      ...(patch.realNames ? { real_name_1: patch.realNames[0]?.trim() ?? '', real_name_2: patch.realNames[1]?.trim() ?? '' } : {}),
+      ...(patch.photo !== undefined ? { photo: patch.photo ? photoJson(patch.photo) : null } : {}),
+      ...(patch.idPhoto !== undefined ? { id_photo: patch.idPhoto ? photoJson(patch.idPhoto) : null } : {}),
     },
   })
   if (error) {
-    if (error.code === '23514') return { error: await missingText(slug, community.id) }
-    if (error.code === '23505') return { error: t.apply.applied }
     if (error.code === '23502') return { error: t.apply.missing }
+    if (error.code === '23514') return { error: t.apply.tooLong }
+    // Decided meanwhile (approved, or no open application): the fresh screen shows where they are.
+    if (error.code === '42501' || error.code === 'P0002') {
+      refresh()
+      return { error: t.apply.decided }
+    }
     return { error: t.common.error }
   }
+  deletePrivateFiles(data)
   refresh()
-}
-
-// The refused application's message: the profile fields still to fill in, by name.
-async function missingText(slug: string, communityId: string): Promise<string> {
-  const viewer = await getViewer(slug)
-  const [profile, schema] = await Promise.all([viewer ? getProfile(slug, viewer.userId) : null, getProfileSchema(communityId)])
-  const missing = profile ? missingRequired(schema, profile) : []
-  return missing.length ? t.apply.profileMissing(missing) : t.apply.profileFirst
 }
 
 // A24: apply to a group, once while open. The image is already in the private bucket.
@@ -161,6 +158,17 @@ const isUploadedPhoto = (value: unknown): value is UploadedPhoto =>
 
 const WHOLE = /^-?\d{0,9}$/
 const isText = (value: unknown, max: number): value is string => typeof value === 'string' && value.trim().length <= max
+
+function isApplicationPatch(value: unknown): value is ApplicationPatch {
+  return (
+    isRecord(value) &&
+    (value.message === undefined || isText(value.message, LONG_TEXT_MAX)) &&
+    (value.realNames === undefined ||
+      (Array.isArray(value.realNames) && value.realNames.length <= REAL_NAMES && value.realNames.every((name) => isText(name, REAL_NAME_MAX)))) &&
+    (value.photo === undefined || value.photo === null || isUploadedPhoto(value.photo)) &&
+    (value.idPhoto === undefined || value.idPhoto === null || isUploadedPhoto(value.idPhoto))
+  )
+}
 
 function isApplicationInput(value: unknown): value is ApplicationInput {
   return (

@@ -4,6 +4,7 @@ import { ThemeToggle } from '@/components/ThemeToggle'
 import { buttonClass } from '@/components/ui/Button'
 import { Icon, type IconName } from '@/components/ui/Icon'
 import { t } from '@/lib/i18n'
+import { termsHref } from '@/lib/sites'
 import type { Community } from '../types'
 
 const features: { icon: IconName; title: string; body: string }[] = [
@@ -19,7 +20,8 @@ export function CommunityStart({ community }: { community: Community }) {
   const login = `/${community.slug}/login`
   const join = `/${community.slug}/join`
   const privacy = `/${community.slug}/privacy`
-  const terms = `/${community.slug}/terms`
+  // A plain link: on a main domain with WordPress it is WordPress's page, not one of the app's.
+  const terms = termsHref(community)
 
   return (
     <main className="relative min-h-app w-full bg-canvas px-5 pt-8 pb-16 sm:px-8 min-[52rem]:pt-0 min-[52rem]:pb-0 lg:px-16 xl:px-24">
@@ -80,24 +82,26 @@ export function CommunityStart({ community }: { community: Community }) {
 
       <section className="mt-12 space-y-5 text-[16px] leading-relaxed text-ink min-[52rem]:hidden">
         {firstParagraph ? <p>{firstParagraph}</p> : null}
-        <Image
-          src={community.aboutSrc}
-          alt={t.start.aboutAlt}
-          width={1280}
-          height={720}
-          sizes="100vw"
-          className="aspect-video w-full rounded-2xl object-cover"
-        />
         {rest.map((paragraph) => (
           <p key={paragraph}>{paragraph}</p>
         ))}
+        {/* The second image, after all the info text on a phone (client feedback 261205). */}
+        <Image
+          src={community.aboutSrc}
+          alt={community.aboutUploaded ? '' : t.start.aboutAlt}
+          width={1280}
+          height={720}
+          sizes="100vw"
+          unoptimized={community.aboutUploaded}
+          className="aspect-video w-full rounded-2xl object-cover"
+        />
         <p className="flex justify-center gap-6 border-t border-line pt-5 text-[14px]">
           <Link href={privacy} className="font-semibold text-accent hover:underline">
             {t.start.privacy}
           </Link>
-          <Link href={terms} className="font-semibold text-accent hover:underline">
+          <a href={terms} className="font-semibold text-accent hover:underline">
             {t.start.terms}
-          </Link>
+          </a>
         </p>
       </section>
 
@@ -126,13 +130,15 @@ export function CommunityStart({ community }: { community: Community }) {
               </Link>
             </div>
           </div>
+          {/* The second image, set by the admin (client feedback 261205); the built-in one until then. */}
           <div className="relative min-w-0">
             <Image
               src={community.aboutSrc}
-              alt={t.start.aboutAlt}
+              alt={community.aboutUploaded ? '' : t.start.aboutAlt}
               width={1280}
               height={720}
               sizes="45vw"
+              unoptimized={community.aboutUploaded}
               className="aspect-[4/3] w-full rounded-3xl object-cover shadow-xl shadow-black/10"
             />
             <div className="absolute -bottom-6 -left-6 flex items-center gap-3 rounded-2xl bg-canvas p-4 pr-6 shadow-lg shadow-black/10">
@@ -186,9 +192,9 @@ export function CommunityStart({ community }: { community: Community }) {
             <Link href={privacy} className="font-semibold text-accent hover:underline">
               {t.start.privacy}
             </Link>
-            <Link href={terms} className="font-semibold text-accent hover:underline">
+            <a href={terms} className="font-semibold text-accent hover:underline">
               {t.start.terms}
-            </Link>
+            </a>
             {t.start.footer}
           </span>
         </footer>

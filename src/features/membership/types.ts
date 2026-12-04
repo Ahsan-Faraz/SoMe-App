@@ -19,8 +19,8 @@ export type Scope = {
 
 export type ApplicationImage = { src: string; verified: boolean; date: string }
 
-// A25 after applying: what the applicant sent, shown back to them.
-export type SentApplication = { image: ApplicationImage | null; idImage: ApplicationImage | null; message: string; realNames: string[] }
+// A25: the applicant's own application, saved as a draft (sent: false) or sent.
+export type SavedApplication = { sent: boolean; image: ApplicationImage | null; idImage: ApplicationImage | null; message: string; realNames: string[] }
 
 export type MemberRecord = {
   userId: string

@@ -42,6 +42,7 @@ export const getGroupSettings = cache(async (slug: string, chatId: string): Prom
       applicationText: text(data, 'application_text'),
       stateLabels: [0, 1, 2].map((i) => (typeof labels[i] === 'string' ? (labels[i] as string) : '')),
       visibleInSearch: flag(data, 'visible_in_search'),
+      listed: flag(data, 'listed'),
       applyImage: flag(data, 'require_app_image'),
       applyText: flag(data, 'require_app_text'),
       applyNames: flag(data, 'require_app_names'),

@@ -6,6 +6,8 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: 'SoMe',
     // Not `/`: on the main domains that is the WordPress site (client guide 261123). The community
     // list opens the app for a logged-in login, and sends anyone else to /login.
+    // id = start_url, as browsers assumed before it was set: apps already installed stay the same app.
+    id: '/communities',
     start_url: '/communities',
     scope: '/',
     display: 'standalone',

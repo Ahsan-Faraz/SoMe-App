@@ -9,6 +9,7 @@ import { isBool, isRecord, isUuid } from '@/lib/guards'
 import { t } from '@/lib/i18n'
 import { FIELD_TEXT_MAX, LINK_COMMENT_MAX, LINKED_PROFILES_MAX, PLACE_MAX } from '@/lib/limits'
 import type { Json } from '@/lib/supabase/database.types'
+import { deletePrivateFiles } from '@/lib/supabase/private-files'
 import { createClient } from '@/lib/supabase/server'
 import type { FieldValue } from './fields'
 import type { PhotoSlot, UploadedPhoto } from './photo'
@@ -64,6 +65,23 @@ export async function saveProfileAction(slug: string, input: ProfileInput): Prom
     },
     p_values: values,
   }))
+}
+
+// "Save profile" while applying (client feedback 261204): the profile, then the application is sent
+// when the profile's required fields and every part the community asks for are there. The editor
+// goes back to the application screen only when the profile is complete.
+export type ApplyingResult = { error: string } | { profileComplete: boolean }
+
+export async function saveApplyingProfileAction(slug: string, input: ProfileInput): Promise<ApplyingResult> {
+  const saved = await saveProfileAction(slug, input)
+  if (saved) return saved
+  const community = await getCommunity(slug)
+  if (!community) return { error: t.profiles.notAllowed }
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc('send_application', { p_community: community.id })
+  if (error) return { error: t.common.error }
+  deletePrivateFiles(data)
+  return { profileComplete: isRecord(data) && data.profile_complete === true }
 }
 
 // The member's first and only Status pick (D4); the community admin changes it afterwards.

@@ -13,7 +13,7 @@ domain=${1:-}
 slug=${domain//./-}
 here=$(dirname "$(readlink -f "$0")")/$slug
 root=/srv/wp/$domain
-for f in home about pricing contact cookies; do
+for f in home about pricing contact cookies terms; do
   [[ -f $here/$f.html ]] || { echo "missing $here/$f.html" >&2; exit 1; }
 done
 w() { sudo -u "wp-$slug" -- env HOME="$root/tmp" WP_CLI_CACHE_DIR="$root/tmp/wp-cli" wp --path="$root/public" "$@"; }
@@ -47,10 +47,11 @@ pricing=$(page pricing Pricing pricing.html)
 about=$(page about About about.html)
 contact=$(page contact Contact contact.html)
 cookies=$(page cookies Cookies cookies.html)
+terms=$(page terms "Terms of use" terms.html)
 w option update show_on_front page
 w option update page_on_front "$home"
 w option update page_for_posts 0
-echo "Pages: home $home, pricing $pricing, about $about, contact $contact, cookies $cookies"
+echo "Pages: home $home, pricing $pricing, about $about, contact $contact, cookies $cookies, terms $terms"
 
 # --- Menus: rebuilt from scratch ------------------------------------------------------------------------
 for m in $(w menu list --format=ids); do w menu delete "$m" >/dev/null; done
@@ -60,12 +61,15 @@ w menu item add-post "$main" "$pricing" --title=Pricing >/dev/null
 w menu item add-post "$main" "$about" --title=About >/dev/null
 w menu item add-post "$main" "$contact" --title=Contact >/dev/null
 w menu item add-post "$main" "$cookies" --title=Cookies >/dev/null
+# Log in in the header too, next to the "Get started" button (client feedback 261204).
+w menu item add-custom "$main" "Log in" /login >/dev/null
 footer=$(w menu create "Footer" --porcelain)
 w menu item add-post "$footer" "$home" --title=Home >/dev/null
 w menu item add-post "$footer" "$pricing" --title=Pricing >/dev/null
 w menu item add-post "$footer" "$about" --title=About >/dev/null
 w menu item add-post "$footer" "$contact" --title=Contact >/dev/null
 w menu item add-post "$footer" "$cookies" --title=Cookies >/dev/null
+w menu item add-post "$footer" "$terms" --title="Terms of use" >/dev/null
 w menu item add-custom "$footer" "Log in" /login >/dev/null
 w menu location assign "$main" primary
 w menu location assign "$main" mobile

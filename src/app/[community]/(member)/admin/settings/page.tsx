@@ -36,6 +36,8 @@ async function CommunitySettingsContent({ params }: PageProps<'/[community]/admi
           listed: info.listed,
           heroSrc: info.heroSrc,
           heroUploaded: info.heroUploaded,
+          aboutSrc: info.aboutSrc,
+          aboutUploaded: info.aboutUploaded,
         }}
       />
       <h2 className="mx-auto mt-10 max-w-xl border-t border-line px-4 pt-6 text-[13px] font-bold tracking-wide text-muted uppercase sm:px-8">
@@ -44,7 +46,8 @@ async function CommunitySettingsContent({ params }: PageProps<'/[community]/admi
       <CommunitySettingsForm
         community={community}
         initial={{
-          applicationText: info.applicationText,
+          applicationTexts: info.applicationTexts,
+          welcomeMessage: info.welcomeMessage,
           image: info.requires.image,
           text: info.requires.text,
           names: info.requires.names,
@@ -52,6 +55,7 @@ async function CommunitySettingsContent({ params }: PageProps<'/[community]/admi
           age18: info.requireAge18,
           keepImages: info.keepApplicationImages,
           stateLabels: info.stateLabels,
+          colorScheme: info.colorScheme,
         }}
       />
     </div>

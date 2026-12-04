@@ -19,7 +19,7 @@ const PhotoPicker = dynamic(() => import('./PhotoPicker').then((mod) => mod.Phot
 export function PhotoField({ owner, field, person, label, photo }: { owner: Owner; field: FieldDef; person: PersonRef; label: string; photo: ProfilePhoto | null }) {
   const [open, setOpen] = useState(false)
   return (
-    <div className="grid gap-1.5">
+    <div className="grid min-w-0 grid-cols-1 gap-1.5">
       <span className="text-[14px] font-semibold text-ink">
         {label}
         {field.required ? <RequiredTag /> : null}

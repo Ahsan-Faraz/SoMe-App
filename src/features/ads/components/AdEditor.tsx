@@ -20,7 +20,7 @@ import type { AdDetail } from '../types'
 
 const CameraCapture = dynamic(() => import('@/components/camera/CameraCapture').then((mod) => mod.CameraCapture), { ssr: false })
 const AlbumPhotos = dynamic(() => import('@/features/albums/components/AlbumPhotos').then((mod) => mod.AlbumPhotos), { ssr: false })
-const input = 'h-11 w-full rounded-xl border border-line bg-canvas px-3 text-[16px] font-normal outline-none focus:border-accent'
+const input = 'h-11 w-full min-w-0 rounded-xl border border-line bg-canvas px-3 text-[16px] font-normal outline-none focus:border-accent'
 
 // A new image for the ad, uploaded on Publish: a camera capture (Taken in app), a picked file, or a
 // profile/album photo (its signed link, fetched then). Always uploaded again as the ad's own copy.
@@ -117,7 +117,8 @@ export function AdEditor({
       }}
     >
       <div className={scrollArea}>
-        <div className="mx-auto grid max-w-lg gap-4 px-4 py-6 sm:px-8">
+        {/* grid-cols-1 is minmax(0, 1fr): the picture and long choices never make it wider than a phone (client feedback 261205). */}
+        <div className="mx-auto grid w-full max-w-lg min-w-0 grid-cols-1 gap-4 px-4 py-6 sm:px-8">
           {!own && ad ? (
             // Someone else's ad: plain text, no form controls (no drop-down arrows on fields you can't change).
             <dl className="grid gap-4">
@@ -140,11 +141,11 @@ export function AdEditor({
                 format={(id) => names[id] ?? ''}
                 placeholder={t.profiles.choose}
               />
-              <label className="grid gap-1.5 text-[14px] font-semibold">
+              <label className="grid min-w-0 grid-cols-1 gap-1.5 text-[14px] font-semibold">
                 {t.profiles.headline}
                 <input required maxLength={HEADLINE_MAX} value={headline} onChange={(event) => setHeadline(event.target.value)} className={input} />
               </label>
-              <label className="grid gap-1.5 text-[14px] font-semibold">
+              <label className="grid min-w-0 grid-cols-1 gap-1.5 text-[14px] font-semibold">
                 {t.ads.text}
                 <textarea
                   required
@@ -152,10 +153,10 @@ export function AdEditor({
                   value={body}
                   onChange={(event) => setBody(event.target.value)}
                   rows={5}
-                  className="rounded-xl border border-line px-3 py-2 text-[16px] font-normal outline-none focus:border-accent"
+                  className="min-w-0 rounded-xl border border-line px-3 py-2 text-[16px] font-normal outline-none focus:border-accent"
                 />
               </label>
-              <label className="grid gap-1.5 text-[14px] font-semibold">
+              <label className="grid min-w-0 grid-cols-1 gap-1.5 text-[14px] font-semibold">
                 {t.profiles.district}
                 <select value={district} onChange={(event) => setDistrict(event.target.value)} className={input}>
                   {districts.map((choice) => (
@@ -165,18 +166,18 @@ export function AdEditor({
                   ))}
                 </select>
               </label>
-              <label className="grid gap-1.5 text-[14px] font-semibold">
+              <label className="grid min-w-0 grid-cols-1 gap-1.5 text-[14px] font-semibold">
                 {t.profiles.place}
                 <input maxLength={PLACE_MAX} value={place} onChange={(event) => setPlace(event.target.value)} className={input} />
               </label>
             </>
           )}
-          <div>
+          <div className="min-w-0">
             <p className="text-[14px] font-semibold">{t.ads.image}</p>
             {image ? (
               // A signed link from the private bucket, or a new picture not uploaded yet.
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={image.src} alt="" className="mt-2 aspect-video w-full rounded-2xl object-cover" />
+              <img src={image.src} alt="" className="mt-2 aspect-video w-full max-w-full rounded-2xl object-cover" />
             ) : null}
             {image ? <p className={`mt-1 text-[13px] ${photoLabelClass(image.verified)}`}>{photoLabel(image.verified, image.date)}</p> : null}
             {own ? (

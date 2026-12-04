@@ -58,7 +58,7 @@ async function JoinGroupContent({ params }: PageProps<'/[community]/groups/[grou
         <ApplicationForm
           community={community}
           communityId={info.id}
-          scope={{ kind: 'group', id: group.id, applicationText: group.applicationText, requires: { ...group.requires, identity: false } }}
+          scope={{ id: group.id, applicationText: group.applicationText, requires: { ...group.requires, identity: false } }}
           applicantId={viewer.userId}
         />
       </div>

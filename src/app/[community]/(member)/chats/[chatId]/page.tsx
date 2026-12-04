@@ -114,6 +114,7 @@ async function ChatContent({ params }: PageProps<'/[community]/chats/[chatId]'>)
         viewerId={viewer.userId}
         viewerIcon={viewer.icon}
         isAdmin={chat.manage}
+        notifyApplicant={viewer.role === 'admin' && chat.kind === 'dm'}
         rules={rules}
         backHref={base}
       />
