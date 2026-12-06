@@ -86,6 +86,7 @@ for d in "${sites[@]}"; do
   row "$d" /about/            '200'
   row "$d" /pricing/          '200'
   row "$d" /cookies/          '200'
+  row "$d" /terms/            '200'
   row "$d" /get-started       '302 -> /join'
   row "$d" /robots.txt        '200'
   row "$d" '/?utm=x'          '200 cache BYPASS'

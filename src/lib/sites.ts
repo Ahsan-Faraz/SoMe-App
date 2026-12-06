@@ -42,3 +42,17 @@ export async function requestSiteName(): Promise<string> {
   const host = (await headers()).get('host')?.trim().toLowerCase() ?? ''
   return host.replace(/:\d+$/, '').replace(/^www\./, '') || 'SoMe'
 }
+
+// Sites whose main domain has a WordPress "Terms of use" page at /terms (client feedback 261204):
+// WORDPRESS_TERMS_SITES="theirl". There the start page links to it and the app's own page sends
+// people on; every other site, and a community on its own domain, keeps the app's page.
+const wordpressTerms = new Set(
+  (process.env.WORDPRESS_TERMS_SITES ?? '')
+    .split(',')
+    .map((site) => site.trim().toLowerCase())
+    .filter((site) => SITE.test(site)),
+)
+
+export function termsHref(community: { site: string; slug: string; domain: string | null }): string {
+  return wordpressTerms.has(community.site) && !community.domain ? '/terms' : `/${community.slug}/terms`
+}

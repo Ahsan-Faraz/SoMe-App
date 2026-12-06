@@ -1,8 +1,11 @@
 'use server'
 
+import { headers } from 'next/headers'
 import { redirect, RedirectType } from 'next/navigation'
+import { after } from 'next/server'
 import { getCommunity } from '@/features/communities/queries'
-import { isUuid } from '@/lib/guards'
+import { sendEmail } from '@/lib/email'
+import { isRecord, isUuid } from '@/lib/guards'
 import { t } from '@/lib/i18n'
 import { createClient } from '@/lib/supabase/server'
 import { deletePrivateFiles } from '@/lib/supabase/private-files'
@@ -36,4 +39,33 @@ export async function deleteMessageAction(slug: string, chatId: string, seq: num
   const { data, error } = await supabase.rpc('delete_message', { p_community: community.id, p_chat: chatId, p_seq: seq })
   if (error) return { error: error.code === '42501' ? t.chats.notAllowed : t.common.error }
   deletePrivateFiles(data)
+}
+
+// An admin just wrote in a DM: when the other person is still applying, they get an email, at most
+// one per 3 hours (client feedback 261204). The database decides and records it (applicant_notice);
+// the email goes out after the response, and a failed email changes nothing. done: the thread need
+// not ask again while it is open.
+export async function notifyApplicantAction(slug: string, chatId: string): Promise<{ done: boolean }> {
+  if (!isUuid(chatId)) return { done: true }
+  const community = await getCommunity(slug)
+  if (!community) return { done: true }
+
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc('applicant_notice', { p_community: community.id, p_chat: chatId })
+  if (error) return { done: false }
+  const email = isRecord(data) && typeof data.email === 'string' ? data.email : null
+  if (email) {
+    const username = isRecord(data) && typeof data.username === 'string' ? data.username : ''
+    const origin = (await headers()).get('origin') ?? ''
+    after(() =>
+      sendEmail({
+        to: email,
+        fromName: community.name,
+        site: community.site,
+        subject: t.email.adminWroteSubject(community.name),
+        text: t.email.adminWroteBody(username, community.name, `${origin}/${slug}/login`),
+      }),
+    )
+  }
+  return { done: true }
 }

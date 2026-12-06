@@ -48,6 +48,7 @@ async function NewDmContent({ params }: PageProps<'/[community]/chats/dm/[userId
         viewerId={viewer.userId}
         viewerIcon={viewer.icon}
         isAdmin={false}
+        notifyApplicant={viewer.role === 'admin'}
         rules={rules}
         backHref={`/${community}/chats/dm/${userId}`}
       />

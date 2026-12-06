@@ -22,7 +22,7 @@ export async function getSiteCommunity(site: string, slug: string): Promise<Comm
 
   const { data, error } = await createPublicClient()
     .from('communities')
-    .select('id, site, slug, name, start_title, headline, listed, about, hero_path, about_path, application_text, require_app_image, require_app_text, require_app_names, require_identity, require_age_18, keep_application_images, direct_join, privacy_version, domain, state_label_1, state_label_2, state_label_3')
+    .select('id, site, slug, name, start_title, headline, listed, about, hero_path, about_path, color_scheme, application_text, application_text_2, application_text_3, application_text_4, welcome_message, require_app_image, require_app_text, require_app_names, require_identity, require_age_18, keep_application_images, direct_join, privacy_version, domain, state_label_1, state_label_2, state_label_3')
     .eq('site', site)
     .eq('slug', slug)
     .maybeSingle()
@@ -40,9 +40,12 @@ export async function getSiteCommunity(site: string, slug: string): Promise<Comm
     about: data.about,
     heroSrc: imageSrc(data.hero_path, '/community/hero.png'),
     heroUploaded: isUploaded(data.hero_path),
-    listed: data.listed,
     aboutSrc: imageSrc(data.about_path, '/community/ride.png'),
-    applicationText: data.application_text ?? '',
+    aboutUploaded: isUploaded(data.about_path),
+    colorScheme: data.color_scheme === 'light' || data.color_scheme === 'system' ? data.color_scheme : 'dark',
+    listed: data.listed,
+    applicationTexts: [data.application_text ?? '', data.application_text_2 ?? '', data.application_text_3 ?? '', data.application_text_4 ?? ''],
+    welcomeMessage: data.welcome_message ?? '',
     requires: { image: data.require_app_image, text: data.require_app_text, names: data.require_app_names, identity: data.require_identity },
     directJoin: data.direct_join,
     requireAge18: data.require_age_18,

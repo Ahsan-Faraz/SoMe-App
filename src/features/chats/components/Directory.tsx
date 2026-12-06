@@ -18,8 +18,19 @@ const SEARCH_DELAY_MS = 250
 
 // A2 "Find new user/group": people you have no DM with and groups you are not in, whose name contains
 // the text (find_new: visibility and blocks respected). Users / Groups is a multi-select filter.
-// labels: Status and District names for the people's second line.
-export function Directory({ community, communityId, labels }: { community: string; communityId: string; labels: CardLabels }) {
+// labels: Status and District names for the people's second line. listed: the groups set "Visible in
+// group list" (client feedback 261205), shown before anything is typed while Groups is picked.
+export function Directory({
+  community,
+  communityId,
+  labels,
+  listed,
+}: {
+  community: string
+  communityId: string
+  labels: CardLabels
+  listed: DirectoryEntry[]
+}) {
   const [query, setQuery] = useState('')
   const [shown, setShown] = useState<string[]>([...kinds])
   const [found, setFound] = useState<{ key: string; entries: DirectoryEntry[] }>({ key: '', entries: [] })
@@ -61,6 +72,7 @@ export function Directory({ community, communityId, labels }: { community: strin
   }, [community, communityId, groups, key, labels, searching, text, users])
 
   const visible = searching && found.key === key ? found.entries : []
+  const start = text.length < MIN_QUERY && groups ? listed : []
 
   return (
     <>
@@ -82,25 +94,39 @@ export function Directory({ community, communityId, labels }: { community: strin
         </div>
       </div>
       {text.length < MIN_QUERY ? (
-        <p className="mx-auto max-w-sm px-6 py-10 text-center text-[15px] text-muted">{t.chats.joinHint}</p>
+        <>
+          <p className="mx-auto max-w-sm px-6 py-10 text-center text-[15px] text-muted">{t.chats.joinHint}</p>
+          {start.length > 0 ? (
+            <>
+              <h2 className="px-4 pb-1 text-[13px] font-bold tracking-wide text-muted uppercase">{t.chats.listedGroups}</h2>
+              <EntryList entries={start} />
+            </>
+          ) : null}
+        </>
       ) : searching && found.key !== key ? null : visible.length === 0 ? (
         <p className="px-6 py-10 text-center text-muted">{t.chats.joinEmpty}</p>
       ) : (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] py-1">
-          {visible.map((entry) => (
-            <li key={entry.id} className="[contain-intrinsic-size:auto_60px] [content-visibility:auto]">
-              <Link href={entry.href} className="mx-2 flex items-center gap-3 rounded-xl px-2 py-2.5 hover:bg-hover">
-                <Avatar name={entry.name} seed={entry.id} shape={entry.kind === 'group' ? 'square' : 'circle'} src={entry.icon} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[16px] font-semibold">{entry.name}</span>
-                  <span className="block truncate text-[14px] text-muted">{entry.detail}</span>
-                </span>
-                <Icon name="chevronRight" className="size-5 shrink-0 text-muted" />
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <EntryList entries={visible} />
       )}
     </>
+  )
+}
+
+function EntryList({ entries }: { entries: DirectoryEntry[] }) {
+  return (
+    <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] py-1">
+      {entries.map((entry) => (
+        <li key={entry.id} className="[contain-intrinsic-size:auto_60px] [content-visibility:auto]">
+          <Link href={entry.href} className="mx-2 flex items-center gap-3 rounded-xl px-2 py-2.5 hover:bg-hover">
+            <Avatar name={entry.name} seed={entry.id} shape={entry.kind === 'group' ? 'square' : 'circle'} src={entry.icon} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[16px] font-semibold">{entry.name}</span>
+              <span className="block truncate text-[14px] text-muted">{entry.detail}</span>
+            </span>
+            <Icon name="chevronRight" className="size-5 shrink-0 text-muted" />
+          </Link>
+        </li>
+      ))}
+    </ul>
   )
 }

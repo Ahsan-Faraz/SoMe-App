@@ -7,7 +7,7 @@ import { isUuid } from '@/lib/guards'
 import { createClient } from '@/lib/supabase/server'
 import { withThumbnails } from './images'
 import { MESSAGE_PAGE, toMessage, type MessageRow } from './messages'
-import type { ChatHeader, ChatListItem, ChatPage } from './types'
+import type { ChatHeader, ChatListItem, ChatPage, DirectoryEntry } from './types'
 
 // Chats read through RPCs that check the caller's membership and the community
 // (supabase/migrations/20261018120000_chats.sql). Nothing here is cached across requests:
@@ -29,6 +29,7 @@ export const listChats = cache(async (slug: string): Promise<ChatListItem[]> => 
     kind: row.kind === 'group' ? 'group' : 'dm',
     name: row.name,
     icon: row.other_icon ? profilePhotoUrl(row.other_icon) : null,
+    colorSeed: row.kind !== 'group' && row.other_user_id ? row.other_user_id : row.chat_id,
     lastMessage: row.preview,
     lastMessageAt: row.last_message_at,
     unread: Number(row.unread),
@@ -111,4 +112,13 @@ export async function getAdminChatId(slug: string): Promise<string | null> {
   const { data, error } = await supabase.rpc('admin_chat', { p_community: community.id })
   if (error) throw error
   return data
+}
+
+// A2 "Find new user/group" before anything is typed: the groups set "Visible in group list" that
+// the viewer is not in (client feedback 261205), at most 50, in name order. Per viewer, so not cached.
+export async function getListedGroups(slug: string, communityId: string): Promise<DirectoryEntry[]> {
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc('listed_groups', { p_community: communityId })
+  if (error) throw error
+  return data.map((row) => ({ id: row.id, kind: 'group', name: row.name, detail: row.headline ?? '', icon: null, href: `/${slug}/groups/${row.id}/join` }))
 }

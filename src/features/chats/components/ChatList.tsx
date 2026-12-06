@@ -64,7 +64,7 @@ export function ChatList({ community, chats, now }: { community: string; chats: 
                   aria-current={current ? 'page' : undefined}
                   className={`mx-2 flex items-center gap-3 rounded-xl px-2 py-2.5 ${current ? 'bg-accent/10' : 'hover:bg-hover'}`}
                 >
-                  <Avatar name={chat.name} seed={chat.id} shape={chat.kind === 'group' ? 'square' : 'circle'} src={chat.icon} />
+                  <Avatar name={chat.name} seed={chat.colorSeed} shape={chat.kind === 'group' ? 'square' : 'circle'} src={chat.icon} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-2">
                       <span className={`truncate text-[16px] text-ink ${unread > 0 ? 'font-bold' : 'font-semibold'}`}>{chat.name}</span>

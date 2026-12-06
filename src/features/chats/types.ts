@@ -73,6 +73,9 @@ export type ChatListItem = {
   kind: 'dm' | 'group'
   name: string
   icon: string | null // a DM's: the other person's profile image (thumbnail)
+  // The icon's colour comes from it: a DM's other person (the same colour as inside the chat and
+  // everywhere else they appear, client feedback 261204), else the group.
+  colorSeed: string
   lastMessage: string | null
   lastMessageAt: string
   unread: number

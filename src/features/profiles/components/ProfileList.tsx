@@ -8,12 +8,14 @@ import { ThemeToggle } from '@/components/ThemeToggle'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
 import { Avatar } from '@/components/ui/Avatar'
 import { t } from '@/lib/i18n'
+import type { Viewer } from '@/features/auth/types'
 import type { Builtins } from '@/features/fields/types'
 import type { ProfileSearch } from '../cards'
 import { filterCount } from '../filter'
 import { MAX_STARS } from '../options'
 import type { ProfileCard } from '../types'
 import { useCardPages } from '../useCardPages'
+import { OwnProfileLink } from './OwnProfileLink'
 import { photoLabel, photoLabelClass } from '@/lib/photo-label'
 
 // Cards in the first screenful: their photos load eagerly (they are the LCP); the rest stay lazy.
@@ -25,7 +27,17 @@ const headerButton = 'relative inline-flex size-11 items-center justify-center r
 
 // A5: search_profiles through the saved filter (G1), best score first, more pages on scroll.
 // builtins: the basic fields this community shows; the others are left off the cards.
-export function ProfileList({ community, search, builtins }: { community: string; search: ProfileSearch; builtins: Builtins }) {
+export function ProfileList({
+  community,
+  viewer,
+  search,
+  builtins,
+}: {
+  community: string
+  viewer: Pick<Viewer, 'userId' | 'username' | 'icon'>
+  search: ProfileSearch
+  builtins: Builtins
+}) {
   const router = useRouter()
   const shown = useRef(false)
   const end = useRef<HTMLDivElement>(null)
@@ -51,6 +63,7 @@ export function ProfileList({ community, search, builtins }: { community: string
     <>
       <ScreenHeader
         title={t.profiles.title}
+        leading={<OwnProfileLink community={community} viewer={viewer} back={`/${community}/profiles`} />}
         right={
           <span className="flex">
             <Link href={`/${community}/profiles/swipe`} aria-label={t.profiles.swipe} title={t.profiles.swipe} className={headerButton}>

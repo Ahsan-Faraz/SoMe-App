@@ -18,7 +18,7 @@ export function ProfileImage({ photo, owner, eager = false }: { photo: ProfilePh
   if (!photo && !owner) return null
 
   return (
-    <div className="grid gap-2">
+    <div className="grid min-w-0 grid-cols-1 gap-2">
       {photo ? <FullPhoto photo={photo} alt={t.profiles.photo} eager={eager} /> : null}
       {owner ? (
         <button

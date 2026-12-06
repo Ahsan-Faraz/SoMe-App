@@ -10,7 +10,7 @@ import { todayKey } from '@/lib/format'
 import { useGoBack } from '@/lib/history'
 import { t } from '@/lib/i18n'
 import { PLACE_MAX } from '@/lib/limits'
-import { saveProfileAction, setStatusAction, setVisibleAction, type ProfileInput } from '../actions'
+import { saveApplyingProfileAction, saveProfileAction, setStatusAction, setVisibleAction, type ProfileInput } from '../actions'
 import { valueKey, type FieldValue } from '../fields'
 import type { Owner } from '../photo'
 import { missingRequired } from '../required'
@@ -213,17 +213,26 @@ function EditForm({
         return [{ fieldId: slot.field.id, substatusId: person?.substatusId ?? null, n: person?.n ?? 0, value }]
       }),
     )
+    const input: ProfileInput = {
+      lookingFor: draft.lookingFor,
+      countryId: draft.countryId || null,
+      districtId: draft.districtId || null,
+      place: draft.place,
+      birthDates: builtins.age ? people.map((person) => ({ substatusId: person.substatusId, n: person.n, date: draft.birthDates[person.key] ?? '' })) : [],
+      values,
+    }
     startTransition(async () => {
-      const result = await saveProfileAction(owner.slug, {
-        lookingFor: draft.lookingFor,
-        countryId: draft.countryId || null,
-        districtId: draft.districtId || null,
-        place: draft.place,
-        birthDates: builtins.age ? people.map((person) => ({ substatusId: person.substatusId, n: person.n, date: draft.birthDates[person.key] ?? '' })) : [],
-        values,
-      })
-      setMessage(result?.error ?? t.profiles.saved)
-      if (!result && applying) goBack(`/${owner.slug}/pending`)
+      if (!applying) {
+        const result = await saveProfileAction(owner.slug, input)
+        setMessage(result?.error ?? t.profiles.saved)
+        return
+      }
+      // While applying, saving also sends the application once everything is there, and goes back to
+      // the application screen when the profile is complete (client feedback 261204).
+      const result = await saveApplyingProfileAction(owner.slug, input)
+      if ('error' in result) setMessage(result.error)
+      else if (result.profileComplete) goBack(`/${owner.slug}/pending`)
+      else setMessage(t.profiles.savedFillRequired)
     })
   }
 
@@ -323,10 +332,12 @@ function EditForm({
   }
 
   return (
-    <form className="grid gap-5" onSubmit={submit}>
+    // grid-cols-1 is minmax(0, 1fr): a wide photo or a long choice never makes the form, and with it the
+    // Save button, wider than the screen (client feedback 261205; iPhone Safari sizes it by the photo).
+    <form className="grid grid-cols-1 gap-5" onSubmit={submit}>
       {layout.main.map((slot) => render(slot, null))}
       {layout.sections.map(({ person, slots }) => (
-        <fieldset key={person.key} className="mt-2 grid gap-5">
+        <fieldset key={person.key} className="mt-2 grid min-w-0 grid-cols-1 gap-5">
           {layout.sections.length > 1 ? <legend className="mb-1 w-full border-b border-line pb-1 text-[17px] font-bold">{person.label}</legend> : null}
           {slots.map((slot) => render(slot, person))}
         </fieldset>

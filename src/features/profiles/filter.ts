@@ -1,4 +1,4 @@
-import type { FieldDef } from '@/features/fields/types'
+import type { Choice, FieldDef } from '@/features/fields/types'
 import { isRecord } from '@/lib/guards'
 import type { Json } from '@/lib/supabase/database.types'
 
@@ -37,6 +37,23 @@ export const emptyFilter: ProfileFilter = {
 
 // The fields the filter offers: searchable, active, and not photos.
 export const searchableFields = (fields: readonly FieldDef[]) => fields.filter((field) => field.searchable && field.active && field.kind !== 'photo')
+
+// The filter's fields grouped like the profile (client feedback 261204): the main section first (no
+// heading), then one section per sub-status (The Man, The Woman, ...) in the profile builder's order.
+// A field asked of several people is listed once, under the first of them; one whose sub-statuses
+// are all gone stays in the main section.
+export type FilterSection = { id: string; label: string | null; fields: FieldDef[] } // id: the sub-status, or 'main'
+
+export function filterSections(fields: readonly FieldDef[], substatuses: readonly Choice[]): FilterSection[] {
+  const placed = new Set<string>()
+  const people = substatuses.flatMap((substatus) => {
+    const own = fields.filter((field) => !placed.has(field.id) && field.substatuses?.includes(substatus.id))
+    own.forEach((field) => placed.add(field.id))
+    return own.length ? [{ id: substatus.id, label: substatus.label, fields: own }] : []
+  })
+  const main = fields.filter((field) => !placed.has(field.id))
+  return [...(main.length ? [{ id: 'main', label: null, fields: main }] : []), ...people]
+}
 
 const lists = ['statuses', 'lookingFor', 'districts'] as const
 const texts = ['text', 'place', 'minAge', 'maxAge', 'minScore', 'minStars', 'maxStars'] as const

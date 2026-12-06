@@ -1,11 +1,13 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { Icon } from '@/components/ui/Icon'
 import { t } from '@/lib/i18n'
 import { blobDataUrl, resizeImage, type ResizedImage } from '@/lib/image'
 import { IMAGE_FULL_PX } from '@/lib/limits'
 
 type Phase = 'starting' | 'paused' | 'ready' | 'busy' | 'error'
+type Facing = 'user' | 'environment'
 
 // Why the camera didn't start, in words the person can act on.
 function startError(error: unknown): string {
@@ -18,12 +20,16 @@ function startError(error: unknown): string {
 
 // The in-app camera. onCapture gets the photo as a data URL (for screens that keep it in memory) and
 // as the resized file (to upload). Every failure shows a message and "Try again": the screen never
-// just stays black or stops answering (client feedback 261111).
+// just stays black or stops answering (client feedback 261111). It opens on the front (selfie)
+// camera, with a button to switch when the phone has more than one (client feedback 261204).
 export function CameraCapture({ onCapture, onClose }: { onCapture: (src: string, image: ResizedImage) => void; onClose: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const [phase, setPhase] = useState<Phase>('starting')
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0) // "Try again" starts the camera once more
+  const [facing, setFacing] = useState<Facing>('user') // the camera asked for
+  const [mirrored, setMirrored] = useState(false) // the front camera's preview, like a mirror
+  const [canSwap, setCanSwap] = useState(false)
 
   useEffect(() => {
     let stream: MediaStream | undefined
@@ -40,7 +46,7 @@ export function CameraCapture({ onCapture, onClose }: { onCapture: (src: string,
       if (!navigator.mediaDevices?.getUserMedia) return fail(t.camera.unsupported)
       try {
         const next = await navigator.mediaDevices
-          .getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+          .getUserMedia({ video: { facingMode: facing }, audio: false })
           .catch(() => navigator.mediaDevices.getUserMedia({ video: true, audio: false }))
         if (stopped || !video) {
           next.getTracks().forEach((track) => track.stop())
@@ -48,6 +54,13 @@ export function CameraCapture({ onCapture, onClose }: { onCapture: (src: string,
         }
         stream = next
         video.srcObject = next
+        // The camera the phone really gave (a laptop's only camera reports none: it faces the user).
+        setMirrored((next.getVideoTracks()[0]?.getSettings().facingMode ?? 'user') === 'user')
+        // Device labels and counts are only reliable once the camera is allowed, so ask now.
+        void navigator.mediaDevices
+          .enumerateDevices()
+          .then((devices) => !stopped && setCanSwap(devices.filter((device) => device.kind === 'videoinput').length > 1))
+          .catch(() => undefined)
         // iOS doesn't always start a stream by `autoplay` alone, and a stream that isn't playing
         // photographs as a black picture. If the phone refuses to start it without a tap (Low Power
         // Mode), the person starts it with the button.
@@ -65,7 +78,7 @@ export function CameraCapture({ onCapture, onClose }: { onCapture: (src: string,
       stream?.getTracks().forEach((track) => track.stop())
       if (video) video.srcObject = null
     }
-  }, [attempt])
+  }, [attempt, facing])
 
   async function capture() {
     const video = videoRef.current
@@ -100,12 +113,15 @@ export function CameraCapture({ onCapture, onClose }: { onCapture: (src: string,
         muted
         // The picture can be taken once the stream is really playing (not only loaded).
         onPlaying={() => setPhase((current) => (current === 'starting' || current === 'paused' ? 'ready' : current))}
-        className="min-h-0 w-full flex-1 object-cover"
+        // Only the preview is mirrored: the photo itself is saved the right way round (text in it
+        // stays readable, an ID photo shows the person as others see them).
+        className={`min-h-0 w-full flex-1 object-cover ${mirrored ? '-scale-x-100' : ''}`}
       />
       <div role="status" className="min-h-6 px-5 pt-3 text-center text-[15px]">
         {phase === 'starting' ? t.camera.starting : error}
       </div>
-      <div className="flex items-center justify-center gap-4 py-6">
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 px-6 py-6">
+        <span />
         {phase === 'error' ? (
           <button
             type="button"
@@ -130,6 +146,23 @@ export function CameraCapture({ onCapture, onClose }: { onCapture: (src: string,
             onClick={() => void capture()}
             className="size-16 rounded-full border-4 border-white bg-white/30 disabled:opacity-40"
           />
+        )}
+        {canSwap && phase !== 'error' ? (
+          <button
+            type="button"
+            disabled={phase === 'starting' || phase === 'busy'}
+            aria-label={t.camera.swap}
+            title={t.camera.swap}
+            onClick={() => {
+              setPhase('starting')
+              setFacing((current) => (current === 'user' ? 'environment' : 'user'))
+            }}
+            className="grid size-12 place-items-center justify-self-end rounded-full bg-white/15 disabled:opacity-40"
+          >
+            <Icon name="swap" className="size-6" />
+          </button>
+        ) : (
+          <span />
         )}
       </div>
     </div>

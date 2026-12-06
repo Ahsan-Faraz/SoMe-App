@@ -9,6 +9,7 @@ import { AdList } from '@/features/ads/components/AdList'
 import { adFilterCount, adFilterKey } from '@/features/ads/filter'
 import { searchAds } from '@/features/ads/queries'
 import { getViewer } from '@/features/auth/queries'
+import { OwnProfileLink } from '@/features/profiles/components/OwnProfileLink'
 import { t } from '@/lib/i18n'
 import { RouteSkeleton } from '../../loading'
 
@@ -34,6 +35,7 @@ async function AdsContent({ params }: PageProps<'/[community]/ads'>) {
       <main className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <ScreenHeader
           title={t.ads.title}
+          leading={<OwnProfileLink community={community} viewer={viewer} back={`/${community}/ads`} />}
           right={
             <span className="flex">
               <ThemeToggle className="inline-flex size-11 items-center justify-center rounded-full text-ink hover:bg-hover rail:hidden" />

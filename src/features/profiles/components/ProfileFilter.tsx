@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { Fragment, useState, useTransition } from 'react'
 import { Button } from '@/components/ui/Button'
 import { ChipSelect, FilterSection, NumberInput, NumberRange, filterInput } from '@/components/ui/FilterFields'
 import { Icon } from '@/components/ui/Icon'
@@ -11,14 +11,15 @@ import { t } from '@/lib/i18n'
 import { FILTER_TEXT_MAX } from '@/lib/limits'
 import { createClient } from '@/lib/supabase/browser'
 import type { Builtins, Choice, FieldDef } from '@/features/fields/types'
-import { emptyFilter, toSaved, type FieldFilter, type ProfileFilter } from '../filter'
+import { emptyFilter, toSaved, type FieldFilter, type FilterSection as Section, type ProfileFilter } from '../filter'
 import { MAX_SCORE, MAX_STARS } from '../options'
 
 // The largest number a number field filter takes (digits only, no limit when empty).
 const FIELD_NUMBER_MAX = 999_999_999
 
 // statuses / districts: the community's active lists (profile builder). builtins: the basic fields it
-// shows; filters for the others are left out. fields: the builder fields the admin made searchable.
+// shows; filters for the others are left out. sections: the builder fields the admin made searchable,
+// the main ones first, then a heading per sub-status (filterSections).
 export function ProfileFilterForm({
   community,
   communityId,
@@ -27,7 +28,7 @@ export function ProfileFilterForm({
   statuses,
   districts,
   builtins,
-  fields,
+  sections,
 }: {
   community: string
   communityId: string
@@ -36,7 +37,7 @@ export function ProfileFilterForm({
   statuses: readonly Choice[]
   districts: readonly Choice[]
   builtins: Builtins
-  fields: readonly FieldDef[]
+  sections: readonly Section[]
 }) {
   const [filter, setFilter] = useState<ProfileFilter>(saved)
   const [error, setError] = useState('')
@@ -124,11 +125,7 @@ export function ProfileFilterForm({
               <NumberInput value={filter.minScore} onChange={set('minScore')} placeholder={t.profiles.min} label={t.profiles.scoreMin(MAX_SCORE)} max={MAX_SCORE} />
             </FilterSection>
           ) : null}
-          {fields.map((field) => (
-            <FilterSection key={field.id} label={field.label}>
-              <FieldFilterInput field={field} value={filter.fields[field.id] ?? {}} onChange={(cond) => setField(field.id, cond)} />
-            </FilterSection>
-          ))}
+          {/* Your own stars: about everyone, so above the per-person sections. */}
           <FilterSection label={t.profiles.starsRange(MAX_STARS)}>
             <NumberRange
               label={t.profiles.stars}
@@ -141,6 +138,21 @@ export function ProfileFilterForm({
               max={MAX_STARS}
             />
           </FilterSection>
+          {sections.map((section) => {
+            const inputs = section.fields.map((field) => (
+              <FilterSection key={field.id} label={field.label}>
+                <FieldFilterInput field={field} value={filter.fields[field.id] ?? {}} onChange={(cond) => setField(field.id, cond)} />
+              </FilterSection>
+            ))
+            return section.label === null ? (
+              <Fragment key={section.id}>{inputs}</Fragment>
+            ) : (
+              <section key={section.id} className="grid gap-6 border-t border-line pt-5">
+                <h2 className="text-[13px] font-bold tracking-wide text-muted uppercase">{section.label}</h2>
+                {inputs}
+              </section>
+            )
+          })}
         </div>
       </div>
       <div className={bottomBar}>

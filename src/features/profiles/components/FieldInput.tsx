@@ -7,8 +7,8 @@ import { t } from '@/lib/i18n'
 import { FIELD_TEXT_MAX, SHORT_TEXT_MAX } from '@/lib/limits'
 import type { FieldValue } from '../fields'
 
-export const control = 'rounded-xl border border-line-strong bg-canvas px-3 text-[16px] font-normal text-ink outline-none focus:border-accent'
-export const fieldLabel = 'grid gap-1.5 text-[14px] font-semibold text-ink'
+export const control = 'min-w-0 rounded-xl border border-line-strong bg-canvas px-3 text-[16px] font-normal text-ink outline-none focus:border-accent'
+export const fieldLabel = 'grid min-w-0 grid-cols-1 gap-1.5 text-[14px] font-semibold text-ink'
 
 // "Required" next to a field's name: it must be filled in before applying (the admin sets it).
 export function RequiredTag() {

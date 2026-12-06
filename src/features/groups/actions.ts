@@ -46,6 +46,7 @@ export async function saveGroupAction(slug: string, groupId: string | null, grou
       direct_join: group.directJoin,
       calendar: group.calendar,
       visible_in_search: group.visibleInSearch,
+      listed: group.listed,
       require_app_image: group.applyImage,
       require_app_text: group.applyText,
       require_app_names: group.applyNames,
@@ -120,7 +121,7 @@ const isText = (value: unknown, max: number): value is string => typeof value ==
 
 function isGroupForm(value: unknown): value is GroupForm {
   if (!isRecord(value)) return false
-  const flags = ['visibleInSearch', 'applyImage', 'applyText', 'applyNames', 'keepImages', 'calendar', 'history', 'memberList', 'editPosts', 'directJoin', 'posting', 'commenting', 'reactions']
+  const flags = ['visibleInSearch', 'listed', 'applyImage', 'applyText', 'applyNames', 'keepImages', 'calendar', 'history', 'memberList', 'editPosts', 'directJoin', 'posting', 'commenting', 'reactions']
   return (
     isText(value.name, NAME_MAX) &&
     isText(value.headline, GROUP_HEADLINE_MAX) &&

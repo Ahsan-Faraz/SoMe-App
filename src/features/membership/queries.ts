@@ -8,7 +8,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { t } from '@/lib/i18n'
 import { fetchRosterPage, toScopeStats, type StatusLabels } from './rows'
-import type { ApplicationImage, MemberRecord, RosterMode, Scope, ScopeKind, ScopeStats, SentApplication } from './types'
+import type { ApplicationImage, MemberRecord, RosterMode, Scope, ScopeKind, ScopeStats, SavedApplication } from './types'
 
 // Signed URLs for application images (private bucket) last this long; a page is read well within it.
 const SIGNED_URL_SECONDS = 60 * 60
@@ -26,7 +26,7 @@ export const getScope = cache(async (kind: ScopeKind, community: string, groupId
       id: 'community',
       name: found.name,
       stateLabels: found.stateLabels,
-      applicationText: found.applicationText,
+      applicationText: found.applicationTexts[0],
       requires,
       directJoin: found.directJoin,
       keepImages: found.keepApplicationImages,
@@ -134,8 +134,10 @@ export async function getMemberRecord(community: string, scope: Scope, userId: s
   }
 }
 
-// What my_application() returns (supabase/migrations/20261017120000_feedback_261016.sql).
-type MyApplicationRow = {
+// What application_screen() returns (supabase/migrations/20261204120000_application_screen.sql).
+type ApplicationScreenRow = {
+  sent: boolean
+  status?: string
   message: string | null
   real_name_1: string | null
   real_name_2: string | null
@@ -143,20 +145,20 @@ type MyApplicationRow = {
   id_photo: PhotoRow | null
 }
 
-// A25: your own community application, to show what you sent. Null before applying. The image is
-// in your own folder of the private bucket, so your own session signs it (the storage policy allows
-// only your own files).
-export async function getMyApplication(community: string): Promise<SentApplication | null> {
+// A25: your own community application: the draft before sending, then what you sent (still
+// editable while open). Null when nothing is saved yet. The images are in your own folder of the
+// private bucket, so your own session signs them (the storage policy allows only your own files).
+export async function getApplicationScreen(community: string): Promise<SavedApplication | null> {
   const info = await getCommunity(community)
   if (!info) return null
   const supabase = await createClient()
-  const { data, error } = await supabase.rpc('my_application', { p_community: info.id })
+  const { data, error } = await supabase.rpc('application_screen', { p_community: info.id })
   if (error) throw error
   if (!data) return null
-  const row = data as unknown as MyApplicationRow
+  const row = data as unknown as ApplicationScreenRow
 
   const [image, idImage] = await signImages(supabase, [row.photo, row.id_photo])
-  return { image, idImage, message: row.message ?? '', realNames: [row.real_name_1 ?? '', row.real_name_2 ?? ''] }
+  return { sent: row.sent, image, idImage, message: row.message ?? '', realNames: [row.real_name_1 ?? '', row.real_name_2 ?? ''] }
 }
 
 // An application's images (private bucket) as screens show them, signed in one call. Who may see

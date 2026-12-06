@@ -260,6 +260,62 @@ export type Database = {
           },
         ]
       }
+      application_drafts: {
+        Row: {
+          community_id: string
+          id_photo_id: string | null
+          message: string | null
+          photo_id: string | null
+          real_name_1: string | null
+          real_name_2: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          community_id: string
+          id_photo_id?: string | null
+          message?: string | null
+          photo_id?: string | null
+          real_name_1?: string | null
+          real_name_2?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          community_id?: string
+          id_photo_id?: string | null
+          message?: string | null
+          photo_id?: string | null
+          real_name_1?: string | null
+          real_name_2?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "application_drafts_community_id_id_photo_id_fkey"
+            columns: ["community_id", "id_photo_id"]
+            isOneToOne: false
+            referencedRelation: "photos"
+            referencedColumns: ["community_id", "id"]
+          },
+          {
+            foreignKeyName: "application_drafts_community_id_photo_id_fkey"
+            columns: ["community_id", "photo_id"]
+            isOneToOne: false
+            referencedRelation: "photos"
+            referencedColumns: ["community_id", "id"]
+          },
+          {
+            foreignKeyName: "application_drafts_community_id_user_id_fkey"
+            columns: ["community_id", "user_id"]
+            isOneToOne: true
+            referencedRelation: "members"
+            referencedColumns: ["community_id", "user_id"]
+          },
+        ]
+      }
       applications: {
         Row: {
           chat_id: string | null
@@ -446,6 +502,7 @@ export type Database = {
           last_message_at: string | null
           last_message_preview: string | null
           last_seq: number
+          listed: boolean
           member_list: boolean
           name: string | null
           require_app_image: boolean
@@ -478,6 +535,7 @@ export type Database = {
           last_message_at?: string | null
           last_message_preview?: string | null
           last_seq?: number
+          listed?: boolean
           member_list?: boolean
           name?: string | null
           require_app_image?: boolean
@@ -509,6 +567,7 @@ export type Database = {
           last_message_at?: string | null
           last_message_preview?: string | null
           last_seq?: number
+          listed?: boolean
           member_list?: boolean
           name?: string | null
           require_app_image?: boolean
@@ -548,6 +607,10 @@ export type Database = {
           about: string[]
           about_path: string | null
           application_text: string | null
+          application_text_2: string | null
+          application_text_3: string | null
+          application_text_4: string | null
+          color_scheme: string
           created_at: string
           default_locale: string
           direct_join: boolean
@@ -579,12 +642,17 @@ export type Database = {
           state_label_1: string | null
           state_label_2: string | null
           state_label_3: string | null
+          welcome_message: string | null
         }
         ComputedFields: never
         Insert: {
           about?: string[]
           about_path?: string | null
           application_text?: string | null
+          application_text_2?: string | null
+          application_text_3?: string | null
+          application_text_4?: string | null
+          color_scheme?: string
           created_at?: string
           default_locale?: string
           direct_join?: boolean
@@ -616,11 +684,16 @@ export type Database = {
           state_label_1?: string | null
           state_label_2?: string | null
           state_label_3?: string | null
+          welcome_message?: string | null
         }
         Update: {
           about?: string[]
           about_path?: string | null
           application_text?: string | null
+          application_text_2?: string | null
+          application_text_3?: string | null
+          application_text_4?: string | null
+          color_scheme?: string
           created_at?: string
           default_locale?: string
           direct_join?: boolean
@@ -652,6 +725,7 @@ export type Database = {
           state_label_1?: string | null
           state_label_2?: string | null
           state_label_3?: string | null
+          welcome_message?: string | null
         }
         Relationships: []
       }
@@ -1613,6 +1687,11 @@ export type Database = {
         Args: { p_album: string; p_community: string }
         Returns: Json
       }
+      applicant_notice: {
+        Args: { p_chat: string; p_community: string }
+        Returns: Json
+      }
+      application_screen: { Args: { p_community: string }; Returns: Json }
       apply_to_group: {
         Args: { p_application: Json; p_chat: string; p_community: string }
         Returns: string
@@ -1835,6 +1914,14 @@ export type Database = {
           reply_snippet: string
           reply_to_seq: number
           seq: number
+        }[]
+      }
+      listed_groups: {
+        Args: { p_community: string; p_limit?: number }
+        Returns: {
+          headline: string
+          id: string
+          name: string
         }[]
       }
       login_code_new: {
@@ -2065,6 +2152,10 @@ export type Database = {
         Args: { p_community: string; p_record: Json; p_user: string }
         Returns: undefined
       }
+      save_application: {
+        Args: { p_application: Json; p_community: string }
+        Returns: Json
+      }
       save_community_options: {
         Args: {
           p_community: string
@@ -2119,6 +2210,10 @@ export type Database = {
       save_search_filter: {
         Args: { p_community: string; p_filter: Json }
         Returns: undefined
+      }
+      save_start_page: {
+        Args: { p_community: string; p_start: Json }
+        Returns: string[]
       }
       scope_stats: {
         Args: { p_chat?: string; p_community: string }
@@ -2175,6 +2270,7 @@ export type Database = {
           username: string
         }[]
       }
+      send_application: { Args: { p_community: string }; Returns: Json }
       send_message: {
         Args: {
           p_body: string

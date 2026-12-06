@@ -60,7 +60,7 @@ export function toMessage(row: MessageRow, viewerId: string, group: boolean, sta
     seq: row.seq,
     clientId: row.client_id,
     author: mine ? t.chats.you : row.author_name,
-    authorId: mine ? null : row.author_id,
+    authorId: row.author_id, // your own too: your icon opens your profile (client feedback 261204)
     authorIcon: row.author_icon ? profilePhotoUrl(row.author_icon) : null,
     authorStatus: group && !mine && row.author_status_id ? (statuses[row.author_status_id] ?? null) : null,
     mine,

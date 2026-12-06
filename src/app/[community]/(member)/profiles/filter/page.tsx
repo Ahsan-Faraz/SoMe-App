@@ -6,7 +6,7 @@ import { getViewer } from '@/features/auth/queries'
 import { getCommunity } from '@/features/communities/queries'
 import { getProfileSchema } from '@/features/fields/queries'
 import { ProfileFilterForm } from '@/features/profiles/components/ProfileFilter'
-import { filterKey, searchableFields } from '@/features/profiles/filter'
+import { filterKey, filterSections, searchableFields } from '@/features/profiles/filter'
 import { getSearchFilter } from '@/features/profiles/queries'
 import { backFrom } from '@/lib/back'
 import { t } from '@/lib/i18n'
@@ -43,7 +43,7 @@ async function FilterContent({ params, searchParams }: PageProps<'/[community]/p
         statuses={active(schema.statuses)}
         districts={active(schema.districts)}
         builtins={schema.builtins}
-        fields={searchableFields(schema.fields)}
+        sections={filterSections(searchableFields(schema.fields), schema.substatuses)}
       />
     </div>
   )

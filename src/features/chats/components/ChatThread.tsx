@@ -15,7 +15,7 @@ import { t } from '@/lib/i18n'
 import { MESSAGE_MAX } from '@/lib/limits'
 import { photoLabel, photoLabelClass } from '@/lib/photo-label'
 import { createClient } from '@/lib/supabase/browser'
-import { deleteMessageAction } from '../actions'
+import { deleteMessageAction, notifyApplicantAction } from '../actions'
 import { signPaths, withThumbnails } from '../images'
 import { CATCH_UP_LIMIT, isMessageRow, MESSAGE_PAGE, mergeMessages, newestSeq, pickReaction, toMessage, toReactions, type MessageRow } from '../messages'
 import type { ChatMessage, ChatRules } from '../types'
@@ -66,6 +66,7 @@ export function ChatThread({
   viewerId,
   viewerIcon = null,
   isAdmin,
+  notifyApplicant = false,
   rules,
   backHref,
 }: {
@@ -81,6 +82,7 @@ export function ChatThread({
   viewerId: string
   viewerIcon?: string | null // the viewer's profile image, for posts while they are being sent
   isAdmin: boolean // runs this group: may delete any post
+  notifyApplicant?: boolean // a community admin in a DM: the other person may be an applicant to email
   rules: ChatRules
   backHref: string
 }) {
@@ -107,6 +109,9 @@ export function ChatThread({
   const loadingOlder = useRef(false)
   const readUpTo = useRef(0)
   const outgoing = useRef(new Map<string, Outgoing>()) // clientId → a picture being sent
+  // Asked once per open chat, after the admin's first post: the server emails an applicant (at most
+  // once per 3 hours) and says when there is no need to ask again.
+  const askNotify = useRef(notifyApplicant)
   const profileHref = (userId: string) => `/${community}/profiles/${userId}?back=${encodeURIComponent(backHref)}`
 
   useLayoutEffect(() => {
@@ -333,6 +338,11 @@ export function ChatThread({
     if (!target || !saved) return failed()
     if (message.clientId) outgoing.current.delete(message.clientId)
     setItems((current) => mergeMessages(current, [{ ...message, id: String(saved.seq), seq: saved.seq, createdAt: saved.createdAt, state: 'sent' }]))
+    if (askNotify.current) {
+      askNotify.current = false
+      const ask = () => (askNotify.current = true)
+      notifyApplicantAction(community, target).then((answer) => (answer.done ? undefined : ask()), ask)
+    }
     if (!chatId) router.replace(`/${community}/chats/${target}`)
   }
 
@@ -345,7 +355,7 @@ export function ChatThread({
       seq: null,
       clientId,
       author: t.chats.you,
-      authorId: null,
+      authorId: viewerId,
       authorIcon: viewerIcon,
       authorStatus: null,
       mine: true,

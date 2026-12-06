@@ -17,6 +17,7 @@ const blank: GroupValues = {
   applicationText: '',
   stateLabels: ['', '', ''],
   visibleInSearch: true,
+  listed: false,
   applyImage: false,
   applyText: true,
   applyNames: false,
@@ -33,6 +34,7 @@ const blank: GroupValues = {
 
 const flags: [GroupFlag, string][] = [
   ['visibleInSearch', t.groups.visibleInSearch],
+  ['listed', t.groups.listed],
   ['history', t.groups.history],
   ['memberList', t.groups.memberList],
   ['posting', t.groups.posting],
@@ -130,12 +132,16 @@ export function GroupForm({ community, group, infos: saved }: { community: strin
       </div>
 
       <div className="col-span-full mt-2 grid gap-x-6 gap-y-3 sm:grid-cols-2">
-        {flags.map(([key, text]) => (
-          <label key={key} className="flex min-h-8 items-center gap-2.5 text-[16px] font-medium">
-            <input type="checkbox" checked={values[key]} onChange={(event) => set(key, event.target.checked)} />
-            {text}
-          </label>
-        ))}
+        {flags.map(([key, text]) => {
+          // A group hidden from search is never in the group list either.
+          const off = key === 'listed' && !values.visibleInSearch
+          return (
+            <label key={key} className={`flex min-h-8 items-center gap-2.5 text-[16px] font-medium ${off ? 'opacity-50' : ''}`}>
+              <input type="checkbox" checked={values[key] && !off} disabled={off} onChange={(event) => set(key, event.target.checked)} />
+              {text}
+            </label>
+          )
+        })}
       </div>
 
       {values.directJoin ? null : (

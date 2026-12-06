@@ -6,11 +6,13 @@ import { buttonClass } from '@/components/ui/Button'
 import { GrowingTextarea } from '@/components/ui/GrowingTextarea'
 import { t } from '@/lib/i18n'
 import { saveCommunitySettingsAction, type CommunitySettings } from '../actions'
+import { COLOR_SCHEMES, type ColorScheme } from '../types'
 
 const field = 'w-full min-w-0 rounded-xl border border-line-strong bg-canvas px-3 text-[16px] text-ink outline-none focus:border-accent'
 
 // The community admin's settings (client feedback 261102, 261115): what an application asks for, its
-// instructions, direct join, whether approved applications keep their images, and 18+ at sign-up. Which profile fields are required is set in the profile builder.
+// instructions, direct join, whether approved applications keep their images, 18+ at sign-up and the
+// default colour scheme (261205). Which profile fields are required is set in the profile builder.
 export function CommunitySettingsForm({ community, initial }: { community: string; initial: CommunitySettings }) {
   const [settings, setSettings] = useState(initial)
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null)
@@ -40,15 +42,36 @@ export function CommunitySettingsForm({ community, initial }: { community: strin
 
   return (
     <form onSubmit={save} className="mx-auto grid max-w-xl grid-cols-1 gap-6 px-4 py-6 sm:px-8">
+      <fieldset className="grid gap-4">
+        {/* A legend sits outside the fieldset's grid, so the hint keeps its own space below it. */}
+        <legend className="mb-1.5 text-[14px] font-semibold">{t.settings.instructions}</legend>
+        <p className="text-[14px] text-ink-soft">{t.settings.instructionsHint}</p>
+        {settings.applicationTexts.map((text, index) => (
+          <label key={index} className="grid gap-1.5 text-[14px] font-semibold">
+            {t.settings.applicationTextLabel(index + 1)}
+            <span className="font-normal text-ink-soft">{t.settings.applicationTextWhere[index]}</span>
+            <GrowingTextarea
+              value={text}
+              maxLength={4000}
+              rows={2}
+              onChange={(event) =>
+                set({ applicationTexts: settings.applicationTexts.map((item, i) => (i === index ? event.target.value : item)) as CommunitySettings['applicationTexts'] })
+              }
+              className={`${field} min-h-16 py-2.5 leading-normal`}
+            />
+          </label>
+        ))}
+      </fieldset>
+
       <label className="grid gap-1.5 text-[14px] font-semibold">
-        {t.settings.instructions}
-        <span className="font-normal text-ink-soft">{t.settings.instructionsHint}</span>
+        {t.settings.welcome}
+        <span className="font-normal text-ink-soft">{t.settings.welcomeHint}</span>
         <GrowingTextarea
-          value={settings.applicationText}
+          value={settings.welcomeMessage}
           maxLength={4000}
-          rows={4}
-          onChange={(event) => set({ applicationText: event.target.value })}
-          className={`${field} min-h-28 py-2.5 leading-normal`}
+          rows={3}
+          onChange={(event) => set({ welcomeMessage: event.target.value })}
+          className={`${field} min-h-20 py-2.5 leading-normal`}
         />
       </label>
 
@@ -70,6 +93,22 @@ export function CommunitySettingsForm({ community, initial }: { community: strin
           </label>
         ))}
       </fieldset>
+
+      <label className="grid gap-1.5 text-[14px] font-semibold">
+        {t.settings.colorScheme}
+        <span className="font-normal text-ink-soft">{t.settings.colorSchemeHint}</span>
+        <select
+          value={settings.colorScheme}
+          onChange={(event) => set({ colorScheme: event.target.value as ColorScheme })}
+          className={`${field} h-12`}
+        >
+          {COLOR_SCHEMES.map((scheme) => (
+            <option key={scheme} value={scheme}>
+              {t.settings.colorSchemes[scheme]}
+            </option>
+          ))}
+        </select>
+      </label>
 
       <fieldset className="grid gap-3">
         <legend className="text-[14px] font-semibold">{t.settings.stateLabels}</legend>

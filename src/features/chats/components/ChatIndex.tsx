@@ -1,8 +1,9 @@
 import Link from 'next/link'
-import { Avatar } from '@/components/ui/Avatar'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { Icon } from '@/components/ui/Icon'
+import { ScreenHeader } from '@/components/ui/ScreenHeader'
 import type { Viewer } from '@/features/auth/types'
+import { OwnProfileLink } from '@/features/profiles/components/OwnProfileLink'
 import { t } from '@/lib/i18n'
 import type { ChatListItem } from '../types'
 import { ChatList } from './ChatList'
@@ -25,30 +26,29 @@ export function ChatIndex({
 }) {
   return (
     <>
-      <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b border-line bg-canvas px-3">
-        {pane ? null : (
-          <Link href={`/${community}/profiles/${viewer.userId}?back=${encodeURIComponent(`/${community}/chats`)}`} aria-label={t.chats.yourProfile} className="rail:hidden">
-            <Avatar name={viewer.username} seed={viewer.userId} size="sm" src={viewer.icon} />
-          </Link>
-        )}
-        <h1 className="min-w-0 flex-1 truncate pl-1 text-[18px] font-bold">{t.chats.title}</h1>
-        <div className="flex items-center">
-          {pane ? null : <ThemeToggle className={`${iconButton} rail:hidden`} />}
-          {viewer.role === 'admin' ? (
-            <Link href={`/${community}/admin`} aria-label={t.chats.communityAdmin} title={t.chats.communityAdmin} className={iconButton}>
-              <Icon name="shield" className="size-[22px]" />
+      {/* The same header as Profiles and Ads: your icon, the title in the middle (client feedback 261204). */}
+      <ScreenHeader
+        title={t.chats.title}
+        leading={pane ? undefined : <OwnProfileLink community={community} viewer={viewer} back={`/${community}/chats`} />}
+        right={
+          <span className="flex items-center">
+            {pane ? null : <ThemeToggle className={`${iconButton} rail:hidden`} />}
+            {viewer.role === 'admin' ? (
+              <Link href={`/${community}/admin`} aria-label={t.chats.communityAdmin} title={t.chats.communityAdmin} className={iconButton}>
+                <Icon name="shield" className="size-[22px]" />
+              </Link>
+            ) : null}
+            {viewer.role === 'admin' || viewer.canCreateGroups ? (
+              <Link href={`/${community}/groups/new`} aria-label={t.chats.newGroup} title={t.chats.newGroup} className={iconButton}>
+                <Icon name="usersPlus" className="size-[22px]" />
+              </Link>
+            ) : null}
+            <Link href={`/${community}/chats/new`} aria-label={t.chats.newChat} title={t.chats.newChat} className={iconButton}>
+              <Icon name="plus" className="size-6" />
             </Link>
-          ) : null}
-          {viewer.role === 'admin' || viewer.canCreateGroups ? (
-            <Link href={`/${community}/groups/new`} aria-label={t.chats.newGroup} title={t.chats.newGroup} className={iconButton}>
-              <Icon name="usersPlus" className="size-[22px]" />
-            </Link>
-          ) : null}
-          <Link href={`/${community}/chats/new`} aria-label={t.chats.newChat} title={t.chats.newChat} className={iconButton}>
-            <Icon name="plus" className="size-6" />
-          </Link>
-        </div>
-      </header>
+          </span>
+        }
+      />
       <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <ChatList community={community} chats={chats} now={now} />
       </div>

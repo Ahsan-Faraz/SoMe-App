@@ -8,6 +8,8 @@ export type GroupForm = {
   // The 3 "profile state" labels an admin keeps per member, e.g. Application status, Paid amount.
   stateLabels: string[]
   visibleInSearch: boolean
+  // Shown under "Find new user/group" before anything is typed (client feedback 261205).
+  listed: boolean
   // What an application must include when direct join is off.
   applyImage: boolean
   applyText: boolean
