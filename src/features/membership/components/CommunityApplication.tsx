@@ -151,15 +151,6 @@ export function CommunityApplication({
               <p className="text-[16px] font-bold">{t.apply.waiting}</p>
               <p className="mt-1 text-[15px] text-ink-soft">{t.apply.waitingBody}</p>
             </div>
-          ) : missing.length ? (
-            <div role="status" className="rounded-2xl border border-accent/40 bg-sunken p-4 text-[15px]">
-              <p className="font-semibold">{t.apply.missingFields}</p>
-              <ul className="mt-1 list-disc pl-5 text-ink-soft">
-                {missing.map((name) => (
-                  <li key={name}>{name}</li>
-                ))}
-              </ul>
-            </div>
           ) : null}
 
           {/* 1: the message */}
