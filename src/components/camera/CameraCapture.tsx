@@ -9,6 +9,9 @@ import { IMAGE_FULL_PX } from '@/lib/limits'
 type Phase = 'starting' | 'paused' | 'ready' | 'busy' | 'error'
 type Facing = 'user' | 'environment'
 
+// Long enough for a slow phone and the permission question, short enough not to look broken.
+const CAMERA_START_TIMEOUT_MS = 10_000
+
 // Why the camera didn't start, in words the person can act on.
 function startError(error: unknown): string {
   const name = error instanceof DOMException ? error.name : ''
@@ -31,12 +34,36 @@ export function CameraCapture({ onCapture, onClose }: { onCapture: (src: string,
   const [mirrored, setMirrored] = useState(false) // the front camera's preview, like a mirror
   const [canSwap, setCanSwap] = useState(false)
 
+  // The picture can be taken once the stream is really playing (not only loaded).
+  // A picture that arrives after the time-out (the permission question answered slowly) still counts.
+  const timedOut = useRef(false)
+  const markReady = () => {
+    setPhase((current) => (current === 'starting' || current === 'paused' || (current === 'error' && timedOut.current) ? 'ready' : current))
+    if (timedOut.current) setError('')
+    timedOut.current = false
+  }
+
+  // The phone may never answer at all (no picture, no error), most often in the home-screen app.
+  // Rather than "Starting the camera…" for ever, the person gets a message and "Try again"
+  // (client feedback 261207).
+  useEffect(() => {
+    if (phase !== 'starting') return
+    const timer = setTimeout(() => {
+      timedOut.current = true
+      setError(t.camera.timedOut)
+      setPhase('error')
+    }, CAMERA_START_TIMEOUT_MS)
+    return () => clearTimeout(timer)
+  }, [phase])
+
   useEffect(() => {
     let stream: MediaStream | undefined
     let stopped = false
     const video = videoRef.current
+    timedOut.current = false
     const fail = (message: string) => {
       if (stopped) return
+      timedOut.current = false
       setError(message)
       setPhase('error')
     }
@@ -64,9 +91,15 @@ export function CameraCapture({ onCapture, onClose }: { onCapture: (src: string,
         // iOS doesn't always start a stream by `autoplay` alone, and a stream that isn't playing
         // photographs as a black picture. If the phone refuses to start it without a tap (Low Power
         // Mode), the person starts it with the button.
-        await video.play().catch(() => {
-          if (!stopped) setPhase('paused')
-        })
+        const playing = await video.play().then(
+          () => true,
+          () => false,
+        )
+        if (stopped) return
+        // Some iPhones play the stream but never send the "playing" event (client feedback 261207):
+        // once play() has worked and a frame is there, the camera is ready.
+        if (!playing) setPhase('paused')
+        else if (!video.paused && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) markReady()
       } catch (cause) {
         fail(startError(cause))
       }
@@ -111,8 +144,8 @@ export function CameraCapture({ onCapture, onClose }: { onCapture: (src: string,
         autoPlay
         playsInline
         muted
-        // The picture can be taken once the stream is really playing (not only loaded).
-        onPlaying={() => setPhase((current) => (current === 'starting' || current === 'paused' ? 'ready' : current))}
+        onPlaying={markReady}
+        onLoadedData={(event) => !event.currentTarget.paused && markReady()}
         // Only the preview is mirrored: the photo itself is saved the right way round (text in it
         // stays readable, an ID photo shows the person as others see them).
         className={`min-h-0 w-full flex-1 object-cover ${mirrored ? '-scale-x-100' : ''}`}
