@@ -1,5 +1,6 @@
 import { Suspense } from 'react'
 import { TabRail } from '@/components/TabRail'
+import { ActivityPing } from '@/features/auth/components/ActivityPing'
 import { getViewer } from '@/features/auth/queries'
 import { getCommunity } from '@/features/communities/queries'
 
@@ -18,11 +19,14 @@ async function MemberNav({ params }: { params: LayoutProps<'/[community]'>['para
   const { community } = await params
   const [viewer, info] = await Promise.all([getViewer(community), getCommunity(community)])
   return (
-    <TabRail
-      community={community}
-      communityName={info?.name ?? ''}
-      userId={viewer?.userId ?? null}
-      username={viewer?.username ?? null}
-    />
+    <>
+      {viewer && viewer.role !== 'pending' ? <ActivityPing community={community} /> : null}
+      <TabRail
+        community={community}
+        communityName={info?.name ?? ''}
+        userId={viewer?.userId ?? null}
+        username={viewer?.username ?? null}
+      />
+    </>
   )
 }

@@ -15,6 +15,9 @@ export function PrivateNotes({ communityId, subjectId, note }: { communityId: st
   const [text, setText] = useState(note.body)
   const [score, setScore] = useState(note.stars)
   const [saved, setSaved] = useState(false)
+  // What the database has: Save is dimmed until the text or the stars differ (client feedback 261208).
+  const [stored, setStored] = useState({ text: note.body, score: note.stars })
+  const dirty = text !== stored.text || score !== stored.score
   const [error, setError] = useState('')
   const [pending, startTransition] = useTransition()
   const router = useRouter()
@@ -30,11 +33,15 @@ export function PrivateNotes({ communityId, subjectId, note }: { communityId: st
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
+    const sent = { text, score }
     startTransition(async () => {
       // No text and no stars deletes the note.
-      const { error } = await createClient().rpc('set_note', { p_community: communityId, p_subject: subjectId, p_note: { body: text, stars: score || null } })
+      const { error } = await createClient().rpc('set_note', { p_community: communityId, p_subject: subjectId, p_note: { body: sent.text, stars: sent.score || null } })
       if (error) setError(t.common.error)
-      else setSaved(true)
+      else {
+        setStored(sent)
+        setSaved(true)
+      }
     })
   }
 
@@ -81,7 +88,7 @@ export function PrivateNotes({ communityId, subjectId, note }: { communityId: st
       </fieldset>
 
       <div className="flex items-center gap-4">
-        <Button type="submit" className="max-w-40" disabled={pending}>
+        <Button type="submit" className="max-w-40" disabled={pending || !dirty}>
           {t.notes.save}
         </Button>
         {saved ? (

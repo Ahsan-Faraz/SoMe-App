@@ -6,7 +6,7 @@ import { Avatar } from '@/components/ui/Avatar'
 import { Icon } from '@/components/ui/Icon'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
 import { getViewer } from '@/features/auth/queries'
-import { getGroupInfo } from '@/features/groups/queries'
+import { getGroupIcon, getGroupInfo } from '@/features/groups/queries'
 import { t } from '@/lib/i18n'
 
 export default function GroupInfoPage(props: PageProps<'/[community]/chats/[chatId]/info'>) {
@@ -24,7 +24,7 @@ async function GroupInfoContent({ params }: PageProps<'/[community]/chats/[chatI
   if (viewer.role === 'pending') redirect(`/${community}/pending`)
 
   // Its members and admins only (group_info); the member list when the group shows it.
-  const group = await getGroupInfo(community, chatId)
+  const [group, icon] = await Promise.all([getGroupInfo(community, chatId), getGroupIcon(community, chatId)])
   if (!group) notFound()
 
   return (
@@ -32,7 +32,7 @@ async function GroupInfoContent({ params }: PageProps<'/[community]/chats/[chatI
       <ScreenHeader title={t.groupInfo.title} backHref={`/${community}/chats/${group.id}`} />
       <main className="mx-auto grid max-w-2xl gap-8 px-5 py-8 sm:px-8">
         <section className="grid justify-items-center gap-3 text-center">
-          <Avatar name={group.name} seed={group.id} shape="square" size="lg" />
+          <Avatar name={group.name} seed={group.id} shape="square" size="lg" src={icon} />
           <h2 className="text-[24px] leading-tight font-bold">{group.name}</h2>
           <p className="text-[16px] text-ink-soft">{group.headline}</p>
         </section>

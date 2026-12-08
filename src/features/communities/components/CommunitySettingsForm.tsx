@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useState, useTransition, type FormEvent } from 'react'
+import { useSaveGroup } from '@/components/ui/SaveGroup'
 import { buttonClass } from '@/components/ui/Button'
 import { GrowingTextarea } from '@/components/ui/GrowingTextarea'
 import { t } from '@/lib/i18n'
@@ -15,6 +16,7 @@ const field = 'w-full min-w-0 rounded-xl border border-line-strong bg-canvas px-
 // default colour scheme (261205). Which profile fields are required is set in the profile builder.
 export function CommunitySettingsForm({ community, initial }: { community: string; initial: CommunitySettings }) {
   const [settings, setSettings] = useState(initial)
+  const [saved, setSaved] = useState(initial) // what the server has, to tell unsaved changes
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null)
   const [pending, startTransition] = useTransition()
 
@@ -23,11 +25,23 @@ export function CommunitySettingsForm({ community, initial }: { community: strin
     setSettings((current) => ({ ...current, ...change }))
   }
 
+  // Saves these settings; true when it worked. Also run by the start page's Save (SaveGroup).
+  async function persist(): Promise<boolean> {
+    const sent = settings
+    const result = await saveCommunitySettingsAction(community, sent)
+    setMessage(result ? { error: true, text: result.error } : { error: false, text: t.settings.saved })
+    if (!result) setSaved(sent)
+    return !result
+  }
+  const saveOthers = useSaveGroup(() => JSON.stringify(settings) !== JSON.stringify(saved), persist)
+
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     startTransition(async () => {
-      const result = await saveCommunitySettingsAction(community, settings)
-      setMessage(result ? { error: true, text: result.error } : { error: false, text: t.settings.saved })
+      // The start page above has its own Save: unsaved changes there are saved too (client feedback 261208).
+      const othersSaved = await saveOthers()
+      const ok = await persist()
+      if (ok && !othersSaved) setMessage({ error: true, text: t.settings.startNotSaved })
     })
   }
 

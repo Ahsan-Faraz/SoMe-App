@@ -1,6 +1,7 @@
 'use server'
 
 import { refresh } from 'next/cache'
+import { headers } from 'next/headers'
 import { after } from 'next/server'
 import { getCommunity } from '@/features/communities/queries'
 import { getProfileSchema } from '@/features/fields/queries'
@@ -129,8 +130,21 @@ export async function setLinkAction(slug: string, userId: string, on: boolean): 
   const community = await getCommunity(slug)
   if (!community) return { error: t.profiles.notAllowed }
   const supabase = await createClient()
+  // Whether they had already linked to you: then this link confirms theirs and needs no message.
+  const theirs = on
+    ? await supabase.from('profile_links').select('user_id').eq('community_id', community.id).eq('user_id', userId).eq('linked_user_id', (await supabase.auth.getUser()).data.user?.id ?? '').maybeSingle()
+    : null
   const { error } = await supabase.rpc('set_profile_link', { p_community: community.id, p_linked: userId, p_on: on })
   if (error) return { error: error.code === '23514' ? t.linked.full(LINKED_PROFILES_MAX) : errorText(error.code) }
+  // A new link: they get a DM from you with a link to their confirm screen (client feedback 261208).
+  // The link is already saved, so a message that can't be sent (a block) changes nothing.
+  if (on && theirs && !theirs.data) {
+    const origin = (await headers()).get('origin') ?? ''
+    const chat = await supabase.rpc('open_dm', { p_community: community.id, p_user: userId })
+    if (!chat.error && chat.data) {
+      await supabase.rpc('send_message', { p_community: community.id, p_chat: chat.data, p_body: t.linked.dmBody(`${origin}/${slug}/profiles/${userId}/linked`) })
+    }
+  }
   refresh()
 }
 

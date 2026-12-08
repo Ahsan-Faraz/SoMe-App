@@ -9,18 +9,21 @@ import type { Profile } from '../types'
 
 // A3/B1 bottom bar — fixed, not scrolling: DM (not on your own profile), then Albums · + · Ads.
 // DM opens the existing DM, or starts one (so an admin can always write to an applicant).
-// "+" = add this person to groups, admins only.
+// "+" = add this person to groups: the community admin, or a group admin (to the groups they run).
 export function ProfileActions({
   community,
   profile,
   isAdmin,
   top,
+  groupsBack,
 }: {
   community: string
   profile: Pick<Profile, 'id' | 'username' | 'own'>
   isAdmin: boolean
   // A21/A22: Approve sits above DM.
   top?: ReactNode
+  // Where Back on the "+" screen goes; the profile when left out. From an application: its list.
+  groupsBack?: string
 }) {
   const base = `/${community}/profiles/${profile.id}`
   return (
@@ -39,7 +42,7 @@ export function ProfileActions({
             {t.profiles.albums}
           </Link>
           {isAdmin && !profile.own ? (
-            <Link href={`${base}/groups`} aria-label={t.profiles.addToGroups} title={t.profiles.addToGroups} className="grid size-11 shrink-0 place-items-center rounded-full bg-accent text-white hover:bg-accent-hover">
+            <Link href={groupsBack ? `${base}/groups?back=${encodeURIComponent(groupsBack)}` : `${base}/groups`} aria-label={t.profiles.addToGroups} title={t.profiles.addToGroups} className="grid size-11 shrink-0 place-items-center rounded-full bg-accent text-white hover:bg-accent-hover">
               <Icon name="plus" className="size-5" />
             </Link>
           ) : null}

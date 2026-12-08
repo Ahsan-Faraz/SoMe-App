@@ -48,6 +48,7 @@ export async function MemberProfileScreen({
           community={community}
           profile={profile}
           isAdmin
+          groupsBack={backHref}
           top={record ? <ApproveButton community={community} scope={scopeRef} seed={record} /> : null}
         />
       }

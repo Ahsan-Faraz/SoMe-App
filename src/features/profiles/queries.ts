@@ -78,7 +78,8 @@ export async function getSearchFilter(slug: string): Promise<ProfileFilter> {
 }
 
 function toProfile(row: ProfileRow, schema: ProfileSchema): Profile {
-  const { values, photoValues } = toAnswers(row, new Map(schema.fields.map((field) => [field.id, field.kind])))
+  const retired = new Set(schema.fields.flatMap((field) => field.choices.filter((choice) => !choice.active).map((choice) => choice.id)))
+  const { values, photoValues } = toAnswers(row, new Map(schema.fields.map((field) => [field.id, field.kind])), retired)
   const link = (item: { user_id: string; username: string; icon: string | null; comment?: string | null }, confirmed: boolean): LinkedProfile => ({
     id: item.user_id,
     username: item.username,

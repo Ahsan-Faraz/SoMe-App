@@ -9,7 +9,7 @@ import { t } from '@/lib/i18n'
 import { CHOICES_MAX, FIELD_LABEL_MAX, LIST_LABEL_MAX } from '@/lib/limits'
 import { createClient } from '@/lib/supabase/server'
 import { fieldsTag } from './queries'
-import { BUILTINS, CHOICE_LISTS, FIELD_KINDS, LAYOUT_BUILTINS, type Builtins, type ChoiceList, type FieldKind, type LayoutItem } from './types'
+import { BUILTINS, CHOICE_LISTS, FIELD_KINDS, LAYOUT_BUILTINS, REQUIRABLE_BUILTINS, type Builtins, type ChoiceList, type FieldKind, type LayoutItem, type RequirableBuiltin } from './types'
 
 // Profile builder saves (community admin). The database decides who may write (RLS, column grants,
 // and the RPCs' own admin check); the role check here only gives a friendly error first.
@@ -119,6 +119,20 @@ export async function saveBuiltinsAction(slug: string, builtins: Builtins): Prom
       show_links: builtins.links,
     },
   })
+  if (error) return { error: errorText(error.code) }
+
+  updateTag(fieldsTag(community.id))
+}
+
+// Which basic fields must be filled before applying (client feedback 261208). Saved on every switch.
+export async function saveRequiredBuiltinsAction(slug: string, keys: RequirableBuiltin[]): Promise<BuilderResult> {
+  if (!Array.isArray(keys) || !keys.every((key) => (REQUIRABLE_BUILTINS as readonly unknown[]).includes(key))) return { error: t.builder.invalid }
+
+  const community = await adminCommunity(slug)
+  if (!community) return { error: t.builder.notAllowed }
+
+  const supabase = await createClient()
+  const { error } = await supabase.rpc('save_required_builtins', { p_community: community.id, p_keys: keys })
   if (error) return { error: errorText(error.code) }
 
   updateTag(fieldsTag(community.id))

@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useState, useTransition, type FormEvent } from 'react'
 import { buttonClass } from '@/components/ui/Button'
 import { GrowingTextarea } from '@/components/ui/GrowingTextarea'
+import { useSaveGroup } from '@/components/ui/SaveGroup'
 import { t } from '@/lib/i18n'
 import { START_ABOUT_MAX, START_SUBTITLE_MAX, START_TITLE_MAX } from '@/lib/limits'
 import { saveCommunityStartAction } from '../actions'
@@ -30,6 +31,7 @@ type ImageChoice = { kind: 'keep' } | { kind: 'new'; file: File; preview: string
 // only on Save, so picking and changing your mind leaves no files behind.
 export function CommunityStartForm({ community, communityId, initial }: { community: string; communityId: string; initial: StartPageInitial }) {
   const [texts, setTexts] = useState({ title: initial.title, headline: initial.headline, about: initial.about, listed: initial.listed })
+  const [savedTexts, setSavedTexts] = useState(texts) // what the server has, to tell unsaved changes
   const [image, setImage] = useState<ImageChoice>({ kind: 'keep' })
   const [aboutImage, setAboutImage] = useState<ImageChoice>({ kind: 'keep' })
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null)
@@ -44,30 +46,50 @@ export function CommunityStartForm({ community, communityId, initial }: { commun
     set(choice)
   }
 
+  // Saves the start page; true when it worked. Also run by the other Save on the screen (SaveGroup).
+  async function persist(): Promise<boolean> {
+    let paths: [string | null | undefined, string | null | undefined]
+    try {
+      // Both new images upload at once.
+      paths = await Promise.all([pathOf(communityId, image), pathOf(communityId, aboutImage)])
+    } catch {
+      setMessage({ error: true, text: t.settings.startImageFailed })
+      return false
+    }
+    const [heroPath, aboutPath] = paths
+    const sent = texts
+    const result = await saveCommunityStartAction(community, {
+      ...sent,
+      ...(heroPath === undefined ? {} : { image: heroPath }),
+      ...(aboutPath === undefined ? {} : { aboutImage: aboutPath }),
+    })
+    if (result) {
+      setMessage({ error: true, text: result.error })
+      return false
+    }
+    setSavedTexts(sent)
+    setImage({ kind: 'keep' })
+    setAboutImage({ kind: 'keep' })
+    setMessage({ error: false, text: t.settings.saved })
+    return true
+  }
+
+  const dirty = () =>
+    image.kind !== 'keep' ||
+    aboutImage.kind !== 'keep' ||
+    texts.title !== savedTexts.title ||
+    texts.headline !== savedTexts.headline ||
+    texts.about !== savedTexts.about ||
+    texts.listed !== savedTexts.listed
+  const saveOthers = useSaveGroup(dirty, persist)
+
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     startTransition(async () => {
-      let paths: [string | null | undefined, string | null | undefined]
-      try {
-        // Both new images upload at once.
-        paths = await Promise.all([pathOf(communityId, image), pathOf(communityId, aboutImage)])
-      } catch {
-        setMessage({ error: true, text: t.settings.startImageFailed })
-        return
-      }
-      const [heroPath, aboutPath] = paths
-      const result = await saveCommunityStartAction(community, {
-        ...texts,
-        ...(heroPath === undefined ? {} : { image: heroPath }),
-        ...(aboutPath === undefined ? {} : { aboutImage: aboutPath }),
-      })
-      if (result) {
-        setMessage({ error: true, text: result.error })
-        return
-      }
-      setImage({ kind: 'keep' })
-      setAboutImage({ kind: 'keep' })
-      setMessage({ error: false, text: t.settings.saved })
+      // The settings below have their own Save: unsaved changes there are saved too (client feedback 261208).
+      const othersSaved = await saveOthers()
+      const ok = await persist()
+      if (ok && !othersSaved) setMessage({ error: true, text: t.settings.otherNotSaved })
     })
   }
 

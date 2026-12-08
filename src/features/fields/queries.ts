@@ -3,7 +3,7 @@ import { cacheLife, cacheTag } from 'next/cache'
 import { locale } from '@/lib/i18n'
 import { createAdminClient } from '@/lib/supabase/admin'
 import type { Json } from '@/lib/supabase/database.types'
-import { FIELD_KINDS, LAYOUT_BUILTINS, type FieldKind, type LayoutBuiltin, type ProfileSchema } from './types'
+import { FIELD_KINDS, LAYOUT_BUILTINS, REQUIRABLE_BUILTINS, type FieldKind, type LayoutBuiltin, type ProfileSchema } from './types'
 
 // Bounds from the migrations: at most 200 choices per list (4 lists), positions 0–999.
 const OPTIONS_LIMIT = 1000
@@ -42,7 +42,7 @@ export async function getProfileSchema(communityId: string): Promise<ProfileSche
       .limit(FIELDS_LIMIT),
     db
       .from('communities')
-      .select('show_looking_for, show_visibility, show_photo, show_score, show_age, show_country, show_district, show_place, show_links')
+      .select('show_looking_for, show_visibility, show_photo, show_score, show_age, show_country, show_district, show_place, show_links, required_builtins')
       .eq('id', communityId)
       .single(),
     db.from('profile_layout').select('builtin, position').eq('community_id', communityId).limit(LAYOUT_BUILTINS.length),
@@ -90,6 +90,7 @@ export async function getProfileSchema(communityId: string): Promise<ProfileSche
       place: show.show_place,
       links: show.show_links,
     },
+    requiredBuiltins: REQUIRABLE_BUILTINS.filter((key) => show.required_builtins.includes(key)),
     layout: [
       ...fields.data.map((row) => ({ item: { type: 'field' as const, id: row.id }, position: row.position, first: 1 })),
       ...layout.data.flatMap((row) => {

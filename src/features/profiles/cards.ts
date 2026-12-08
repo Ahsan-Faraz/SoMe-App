@@ -27,7 +27,8 @@ export function cardLabels(schema: ProfileSchema): CardLabels {
   const named = (item: { id: string; label: string }): [string, string] => [item.id, item.label]
   return Object.fromEntries([
     ...[...schema.statuses, ...schema.countries, ...schema.districts].map(named),
-    ...schema.fields.filter((field) => field.onCard).flatMap((field) => [named(field), ...field.choices.map(named)]),
+    // Retired choices are left out, so cards don't show them (client feedback 261208).
+    ...schema.fields.filter((field) => field.onCard).flatMap((field) => [named(field), ...field.choices.filter((choice) => choice.active).map(named)]),
   ])
 }
 
@@ -80,7 +81,8 @@ export type AnswerRows = {
   choices: (Person & { field_id: string; option_ids: string[] })[]
 }
 
-export function toAnswers(rows: AnswerRows, kinds: ReadonlyMap<string, FieldKind>) {
+// Retired choices (`retired`) are dropped: nobody sees them, and the next save leaves them out (261208).
+export function toAnswers(rows: AnswerRows, kinds: ReadonlyMap<string, FieldKind>, retired: ReadonlySet<string>) {
   const keyOf = (item: Person & { field_id: string }) => valueKey(item.field_id, personKey(item.substatus_id, item.n))
   const values: Record<string, FieldValue> = {}
   const photoValues: Record<string, ProfilePhoto> = {}
@@ -93,7 +95,8 @@ export function toAnswers(rows: AnswerRows, kinds: ReadonlyMap<string, FieldKind
     else if (value.date !== null) values[key] = value.date
   }
   for (const choice of rows.choices) {
-    values[keyOf(choice)] = kinds.get(choice.field_id) === 'pick_one' ? (choice.option_ids[0] ?? '') : choice.option_ids
+    const ids = choice.option_ids.filter((id) => !retired.has(id))
+    values[keyOf(choice)] = kinds.get(choice.field_id) === 'pick_one' ? (ids[0] ?? '') : ids
   }
   return { values, photoValues }
 }

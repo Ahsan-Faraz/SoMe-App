@@ -6,7 +6,7 @@ import { getViewer } from '@/features/auth/queries'
 import { getCommunity } from '@/features/communities/queries'
 import { getProfileSchema } from '@/features/fields/queries'
 import { ProfileFilterForm } from '@/features/profiles/components/ProfileFilter'
-import { filterKey, filterSections, searchableFields } from '@/features/profiles/filter'
+import { filterKey, filterSections, placeOldConditions, searchableFields } from '@/features/profiles/filter'
 import { getSearchFilter } from '@/features/profiles/queries'
 import { backFrom } from '@/lib/back'
 import { t } from '@/lib/i18n'
@@ -29,21 +29,23 @@ async function FilterContent({ params, searchParams }: PageProps<'/[community]/p
   const [query, filter, schema] = await Promise.all([searchParams, getSearchFilter(community), getProfileSchema(info.id)])
   const returnHref = backFrom(query.back, community, `/${community}/profiles`)
   const active = <T extends { active: boolean }>(choices: readonly T[]) => choices.filter((choice) => choice.active)
+  const sections = filterSections(searchableFields(schema.fields), schema.substatuses)
+  const shown = placeOldConditions(filter, sections)
 
   return (
     <div className="flex h-app w-full flex-col bg-canvas">
       <ScreenHeader title={t.profiles.filter} backHref={returnHref} />
       <ProfileFilterForm
         // Seeded from the saved filter: a newer one replaces what the form holds.
-        key={filterKey(filter)}
+        key={filterKey(shown)}
         community={community}
         communityId={info.id}
         returnHref={returnHref}
-        saved={filter}
+        saved={shown}
         statuses={active(schema.statuses)}
         districts={active(schema.districts)}
         builtins={schema.builtins}
-        sections={filterSections(searchableFields(schema.fields), schema.substatuses)}
+        sections={sections}
       />
     </div>
   )

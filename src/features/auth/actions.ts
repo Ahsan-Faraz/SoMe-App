@@ -3,6 +3,7 @@
 import { after } from 'next/server'
 import { redirect } from 'next/navigation'
 import { getCommunity } from '@/features/communities/queries'
+import { getViewer } from './queries'
 import type { Community } from '@/features/communities/types'
 import { getUserId } from '@/lib/auth/dal'
 import { clearHolder, currentHolder, findLogin, newAuthEmail, newCode, newHolder, NO_COMMUNITY, signInAs } from '@/lib/auth/logins'
@@ -131,7 +132,25 @@ export async function signInAction(_: AuthState, form: FormData): Promise<AuthSt
   redirect(member.state === 'approved' ? `/${slug}/chats` : `/${slug}/pending`)
 }
 
-// "Latest login" on the profile, for every way of signing in (password, email code, joining with an
+// "Last activity" (client feedback 261208): the app pings while it is open and in front (ActivityPing).
+// At most one write per person every 5 minutes: the row is only touched when its stamp is older.
+const ACTIVITY_EVERY_MS = 5 * 60 * 1000
+
+export async function recordActivityAction(slug: string): Promise<void> {
+  const [community, userId] = await Promise.all([getCommunity(slug), getUserId()])
+  if (!community || !userId) return
+  const supabase = await createClient()
+  const before = new Date(Date.now() - ACTIVITY_EVERY_MS).toISOString()
+  await supabase
+    .from('members')
+    .update({ last_login_at: new Date().toISOString() })
+    .eq('community_id', community.id)
+    .eq('user_id', userId)
+    .eq('state', 'approved')
+    .or(`last_login_at.is.null,last_login_at.lt.${before}`)
+}
+
+// "Last activity" also starts at sign-in, for every way of signing in (password, email code, joining with an
 // existing login, a new password). After the response; a trigger stamps the database's now(), so
 // the value sent here is ignored.
 function recordLogin(supabase: Awaited<ReturnType<typeof createClient>>, communityId: string, userId: string) {
@@ -368,6 +387,20 @@ export async function forgotPasswordAction(_: AuthState, form: FormData): Promis
   if (sends.wait > 0) return { error: t.common.tooMany(waitMinutes(sends.wait)) }
   if (login) sendCode(place, login.email, 'reset', await newCode(login.userId, 'reset', null))
   return { resetFor: typed }
+}
+
+// "Change password" on your own profile (client feedback 261208): a code to the signed-in person's own
+// email first; then the same step 2 as a reset (resetPasswordAction), with their username as login.
+export async function changePasswordCodeAction(_: AuthState, form: FormData): Promise<AuthState> {
+  const slug = text(form, 'community')
+  const [place, viewer] = await Promise.all([placeOf(slug), slug ? getViewer(slug) : null])
+  if (!place?.communityId || !viewer) return { error: t.common.error }
+  const login = await findLogin(place.site, place.communityId, viewer.username)
+  if (!login || login.userId !== viewer.userId) return { error: t.common.error }
+  const sends = await takeAttempt('email', emailKey(place, login.email))
+  if (sends.wait > 0) return { error: t.common.tooMany(waitMinutes(sends.wait)) }
+  sendCode(place, login.email, 'reset', await newCode(login.userId, 'reset', null))
+  return { resetFor: viewer.username }
 }
 
 // Step 2: the code plus the new password. The login is looked up again, never sent to the browser.
