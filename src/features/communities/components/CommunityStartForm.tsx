@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useEffect, useState, useTransition, type FormEvent } from 'react'
 import { buttonClass } from '@/components/ui/Button'
 import { GrowingTextarea } from '@/components/ui/GrowingTextarea'
@@ -30,6 +31,7 @@ type ImageChoice = { kind: 'keep' } | { kind: 'new'; file: File; preview: string
 // headline, subheadline, the two images (client feedback 261205) and info text. Images go to Storage
 // only on Save, so picking and changing your mind leaves no files behind.
 export function CommunityStartForm({ community, communityId, initial }: { community: string; communityId: string; initial: StartPageInitial }) {
+  const router = useRouter()
   const [texts, setTexts] = useState({ title: initial.title, headline: initial.headline, about: initial.about, listed: initial.listed })
   const [savedTexts, setSavedTexts] = useState(texts) // what the server has, to tell unsaved changes
   const [image, setImage] = useState<ImageChoice>({ kind: 'keep' })
@@ -97,7 +99,19 @@ export function CommunityStartForm({ community, communityId, initial }: { commun
     <form onSubmit={save} className="mx-auto grid max-w-xl grid-cols-1 gap-5 px-4 pt-6 sm:px-8">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-[13px] font-bold tracking-wide text-muted uppercase">{t.settings.startPage}</h2>
-        <Link href={`/${community}`} target="_blank" className="text-[14px] font-semibold text-accent hover:underline">
+        <Link
+          href={`/${community}`}
+          target="_blank"
+          // A new tab keeps unsaved edits here; the home-screen app on iPhone shows a new tab as
+          // Safari's sheet (X and a browser bar), so there the page opens inside the app.
+          onClick={(event) => {
+            if (window.matchMedia('(display-mode: standalone)').matches) {
+              event.preventDefault()
+              router.push(`/${community}`)
+            }
+          }}
+          className="text-[14px] font-semibold text-accent hover:underline"
+        >
           {t.settings.startView}
         </Link>
       </div>
