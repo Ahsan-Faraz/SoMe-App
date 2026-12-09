@@ -496,6 +496,7 @@ export type Database = {
           dm_user_b: string | null
           headline: string | null
           history: boolean
+          icon_path: string | null
           id: string
           keep_application_images: boolean
           kind: string
@@ -529,6 +530,7 @@ export type Database = {
           dm_user_b?: string | null
           headline?: string | null
           history?: boolean
+          icon_path?: string | null
           id?: string
           keep_application_images?: boolean
           kind: string
@@ -561,6 +563,7 @@ export type Database = {
           dm_user_b?: string | null
           headline?: string | null
           history?: boolean
+          icon_path?: string | null
           id?: string
           keep_application_images?: boolean
           kind?: string
@@ -627,6 +630,7 @@ export type Database = {
           require_app_names: boolean
           require_app_text: boolean
           require_identity: boolean
+          required_builtins: string[]
           show_age: boolean
           show_country: boolean
           show_district: boolean
@@ -669,6 +673,7 @@ export type Database = {
           require_app_names?: boolean
           require_app_text?: boolean
           require_identity?: boolean
+          required_builtins?: string[]
           show_age?: boolean
           show_country?: boolean
           show_district?: boolean
@@ -710,6 +715,7 @@ export type Database = {
           require_app_names?: boolean
           require_app_text?: boolean
           require_identity?: boolean
+          required_builtins?: string[]
           show_age?: boolean
           show_country?: boolean
           show_district?: boolean
@@ -1843,6 +1849,10 @@ export type Database = {
         Args: { p_chat: string; p_community: string }
         Returns: Json
       }
+      group_icon: {
+        Args: { p_chat: string; p_community: string }
+        Returns: string
+      }
       group_info: {
         Args: { p_chat: string; p_community: string }
         Returns: Json
@@ -1983,6 +1993,14 @@ export type Database = {
           role: string
           state: string
           username: string
+        }[]
+      }
+      my_admin_groups: {
+        Args: { p_community: string }
+        Returns: {
+          chat_id: string
+          name: string
+          open_applications: number
         }[]
       }
       my_album_photos: {
@@ -2207,6 +2225,10 @@ export type Database = {
         Args: { p_community: string; p_field: Json; p_options?: Json }
         Returns: string
       }
+      save_required_builtins: {
+        Args: { p_community: string; p_keys: string[] }
+        Returns: undefined
+      }
       save_search_filter: {
         Args: { p_community: string; p_filter: Json }
         Returns: undefined
@@ -2293,6 +2315,19 @@ export type Database = {
       set_group_admin: {
         Args: { p_chat: string; p_community: string; p_user: string }
         Returns: undefined
+      }
+      set_group_admin_role: {
+        Args: {
+          p_admin: boolean
+          p_chat: string
+          p_community: string
+          p_user: string
+        }
+        Returns: undefined
+      }
+      set_group_icon: {
+        Args: { p_chat: string; p_community: string; p_path: string }
+        Returns: string
       }
       set_group_member: {
         Args: {

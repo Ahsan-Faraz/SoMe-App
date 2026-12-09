@@ -34,24 +34,18 @@ export function PictureSheet({
         {picking ? (
           <AlbumPhotos communityId={communityId} onPick={onPick} />
         ) : (
-          <ul className="mt-2 divide-y divide-line">
-            <li>
-              <button type="button" onClick={() => setCamera(true)} className="block w-full px-5 py-4 text-left hover:bg-sunken">
-                <span className="block text-[17px] font-semibold">{t.chats.camera}</span>
-                <span className="mt-0.5 block text-[14px] text-muted">{t.chats.cameraNote}</span>
-              </button>
-            </li>
-            <li>
-              <button type="button" onClick={() => fileRef.current?.click()} className="block w-full px-5 py-4 text-left text-[17px] font-semibold hover:bg-sunken">
-                {t.chats.upload}
-              </button>
-            </li>
-            <li>
-              <button type="button" onClick={() => setPicking(true)} className="block w-full px-5 py-4 text-left text-[17px] font-semibold hover:bg-sunken">
-                {t.chats.fromAlbum}
-              </button>
-            </li>
-          </ul>
+          <div className="grid grid-cols-2 gap-2 px-4 pt-4 pb-2">
+            <button type="button" onClick={() => setCamera(true)} className="grid min-h-16 content-center rounded-xl bg-accent px-3 py-2 text-center text-white hover:bg-accent-hover">
+              <span className="text-[17px] font-semibold">{t.chats.camera}</span>
+              <span className="text-[13px] leading-tight text-white/85">{t.chats.cameraTag}</span>
+            </button>
+            <button type="button" onClick={() => fileRef.current?.click()} className="min-h-16 rounded-xl bg-soft px-3 text-[17px] font-semibold hover:bg-soft-hover">
+              {t.chats.upload}
+            </button>
+            <button type="button" onClick={() => setPicking(true)} className="col-span-2 min-h-14 rounded-xl bg-soft px-3 text-[17px] font-semibold hover:bg-soft-hover">
+              {t.chats.fromAlbum}
+            </button>
+          </div>
         )}
         <input
           ref={fileRef}

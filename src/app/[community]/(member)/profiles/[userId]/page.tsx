@@ -5,6 +5,7 @@ import { ScreenHeader } from '@/components/ui/ScreenHeader'
 import { getViewer } from '@/features/auth/queries'
 import { getCommunity } from '@/features/communities/queries'
 import { getProfileSchema } from '@/features/fields/queries'
+import { listMyAdminGroups } from '@/features/groups/queries'
 import Link from 'next/link'
 import { Icon } from '@/components/ui/Icon'
 import { ProfileIcon } from '@/features/profiles/components/ProfileIcon'
@@ -28,7 +29,12 @@ async function ProfileContent({ params, searchParams }: PageProps<'/[community]/
   const [viewer, info] = await Promise.all([getViewer(community), getCommunity(community)])
   if (!viewer || !info) redirect(`/${community}/login`)
 
-  const [profile, schema] = await Promise.all([getProfile(community, userId), getProfileSchema(info.id)])
+  // "+" is for the community admin and for group admins (their own groups only, client feedback 261208).
+  const [profile, schema, adminGroups] = await Promise.all([
+    getProfile(community, userId),
+    getProfileSchema(info.id),
+    viewer.role === 'member' ? listMyAdminGroups(community) : [],
+  ])
   if (!profile) {
     // Applicants see only their own profile (the database returns no other): back to their application.
     if (viewer.role === 'pending') redirect(`/${community}/pending`)
@@ -62,7 +68,7 @@ async function ProfileContent({ params, searchParams }: PageProps<'/[community]/
           }
         />
       }
-      footer={<ProfileActions community={community} profile={profile} isAdmin={viewer.role === 'admin'} />}
+      footer={<ProfileActions community={community} profile={profile} isAdmin={viewer.role === 'admin' || adminGroups.length > 0} />}
     >
       <ProfileView community={community} communityId={info.id} profile={profile} schema={schema} section={section} />
     </Screen>

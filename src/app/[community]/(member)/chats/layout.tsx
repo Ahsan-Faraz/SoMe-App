@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { getViewer } from '@/features/auth/queries'
 import { ChatIndex } from '@/features/chats/components/ChatIndex'
 import { listChats } from '@/features/chats/queries'
+import { listMyAdminGroups } from '@/features/groups/queries'
 
 export default function ChatsLayout({ children, params }: LayoutProps<'/[community]/chats'>) {
   return (
@@ -22,11 +23,11 @@ async function DesktopChats({ params }: { params: LayoutProps<'/[community]/chat
   // Applicants have no chat list; they can only open their chat with the admin (see the chat page).
   if (viewer.role === 'pending') return null
 
-  const chats = await listChats(community)
+  const [chats, adminGroups] = await Promise.all([listChats(community), listMyAdminGroups(community)])
 
   return (
     <aside className="hidden h-full min-h-0 flex-col border-r border-line split:flex">
-      <ChatIndex community={community} viewer={viewer} chats={chats} now={Date.now()} pane />
+      <ChatIndex community={community} viewer={viewer} chats={chats} now={Date.now()} groupAdmin={adminGroups.length > 0} pane />
     </aside>
   )
 }

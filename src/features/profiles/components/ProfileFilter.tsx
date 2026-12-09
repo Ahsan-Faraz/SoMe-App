@@ -139,9 +139,9 @@ export function ProfileFilterForm({
             />
           </FilterSection>
           {sections.map((section) => {
-            const inputs = section.fields.map((field) => (
-              <FilterSection key={field.id} label={field.label}>
-                <FieldFilterInput field={field} value={filter.fields[field.id] ?? {}} onChange={(cond) => setField(field.id, cond)} />
+            const inputs = section.fields.map(({ key, field }) => (
+              <FilterSection key={key} label={field.label}>
+                <FieldFilterInput field={field} value={filter.fields[key] ?? {}} onChange={(cond) => setField(key, cond)} />
               </FilterSection>
             ))
             return section.label === null ? (

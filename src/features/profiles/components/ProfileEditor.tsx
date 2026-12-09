@@ -1,11 +1,12 @@
 'use client'
 
-import { Fragment, useOptimistic, useState, useTransition, type FormEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useOptimistic, useRef, useState, useTransition, type FormEvent, type MouseEvent, type ReactNode } from 'react'
+import { useRouter } from 'next/navigation'
 import { buttonClass } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
 import { MultiSelect } from '@/components/ui/MultiSelect'
 import { profileLayout, type Person, type Slot } from '@/features/fields/schema'
-import type { ProfileSchema } from '@/features/fields/types'
+import type { ProfileSchema, RequirableBuiltin } from '@/features/fields/types'
 import { todayKey } from '@/lib/format'
 import { useGoBack } from '@/lib/history'
 import { t } from '@/lib/i18n'
@@ -21,8 +22,8 @@ import type { BuiltinNodes } from './ProfileAnswers'
 
 const hint = 'text-[13px] font-normal text-muted'
 
-type Editable = Pick<Profile, 'state' | 'statusId' | 'status' | 'lookingForIds' | 'countryId' | 'districtId' | 'place' | 'people' | 'visibleInSearch' | 'values' | 'photoValues'>
-type Lists = Pick<ProfileSchema, 'statuses' | 'substatuses' | 'countries' | 'districts' | 'builtins' | 'layout' | 'fields'>
+type Editable = Pick<Profile, 'state' | 'statusId' | 'status' | 'lookingForIds' | 'countryId' | 'districtId' | 'place' | 'people' | 'visibleInSearch' | 'values' | 'photoValues' | 'photo'>
+type Lists = Pick<ProfileSchema, 'statuses' | 'substatuses' | 'countries' | 'districts' | 'builtins' | 'requiredBuiltins' | 'layout' | 'fields'>
 
 // B1, your own profile. Status sits at the top because it decides which fields the profile has (D4);
 // it is picked once. Then the profile in the community's order, as one form saved in one call: the
@@ -76,6 +77,15 @@ function StatusField({ slug, statusId, status, statuses }: { slug: string; statu
   const [choice, setChoice] = useState('')
   const [error, setError] = useState('')
   const [pending, startTransition] = useTransition()
+  const select = useRef<HTMLSelectElement>(null)
+
+  // A status picked while the page was still loading its scripts shows in the list, but React never
+  // heard of it: "Set status" stayed grey, and picking the same one again changes nothing (client
+  // feedback 261208, Android). Take what the list really shows once the page is live.
+  useEffect(() => {
+    const shown = select.current?.value
+    if (shown) setChoice(shown)
+  }, [])
 
   if (statusId) {
     return (
@@ -85,7 +95,6 @@ function StatusField({ slug, statusId, status, statuses }: { slug: string; statu
           <Icon name="lock" className="size-4 text-muted" />
           {status}
         </p>
-        <span className={hint}>{t.profiles.statusLocked}</span>
       </div>
     )
   }
@@ -97,7 +106,16 @@ function StatusField({ slug, statusId, status, statuses }: { slug: string; statu
           {t.profiles.statusChoose}
           <RequiredTag />
         </span>
-        <select value={choice} onChange={(event) => setChoice(event.target.value)} className={`${control} h-11`}>
+        <select
+          ref={select}
+          value={choice}
+          onChange={(event) => setChoice(event.target.value)}
+          onInput={(event) => setChoice(event.currentTarget.value)}
+          // Opening and closing the phone's list focuses and leaves it: catch a pick no event reported.
+          onFocus={(event) => setChoice(event.currentTarget.value)}
+          onBlur={(event) => setChoice(event.currentTarget.value)}
+          className={`${control} h-11`}
+        >
           <option value="" disabled>
             {t.profiles.choose}
           </option>
@@ -132,23 +150,27 @@ function StatusField({ slug, statusId, status, statuses }: { slug: string; statu
 }
 
 // D22: saved as soon as it is toggled; shown at once, back to the saved value if the save fails.
+// Shown as "Hidden profile" (client feedback 261208): ticked = not visible in search.
 function VisibleToggle({ slug, visible }: { slug: string; visible: boolean }) {
   const [shown, setShown] = useOptimistic(visible)
   const [, startTransition] = useTransition()
   return (
-    <label className="flex min-h-11 items-center gap-2.5 text-[15px] font-semibold">
-      <input
-        type="checkbox"
-        checked={shown}
-        onChange={(event) => {
-          const next = event.target.checked
-          startTransition(async () => {
-            setShown(next)
-            await setVisibleAction(slug, next)
-          })
-        }}
-      />
-      {t.profiles.visibleInSearch}
+    <label className="grid gap-0.5">
+      <span className="flex min-h-11 items-center gap-2.5 text-[15px] font-semibold">
+        <input
+          type="checkbox"
+          checked={!shown}
+          onChange={(event) => {
+            const next = !event.target.checked
+            startTransition(async () => {
+              setShown(next)
+              await setVisibleAction(slug, next)
+            })
+          }}
+        />
+        {t.profiles.hiddenProfile}
+      </span>
+      <span className={hint}>{t.profiles.hiddenProfileHint}</span>
     </label>
   )
 }
@@ -179,7 +201,7 @@ function EditForm({
   const activeCountries = lists.countries.filter((country) => country.active || country.id === profile.countryId)
   const savedBirth = (person: Person) => profile.people.find((item) => item.substatusId === person.substatusId && item.n === person.n)?.birthDate ?? ''
 
-  const [draft, setDraft] = useState<Draft>(() => ({
+  const [start] = useState<Draft>(() => ({
     lookingFor: profile.lookingForIds,
     // One country to choose from: it is picked already.
     countryId: profile.countryId ?? (activeCountries.length === 1 ? (activeCountries[0]?.id ?? '') : ''),
@@ -188,7 +210,10 @@ function EditForm({
     birthDates: Object.fromEntries(people.map((person) => [person.key, savedBirth(person)])),
     values: profile.values,
   }))
+  const [draft, setDraft] = useState<Draft>(start)
+  const [saved, setSaved] = useState<Draft>(start) // what the server has: tells unsaved changes
   const [pending, startTransition] = useTransition()
+  const router = useRouter()
 
   const statusIds = lists.statuses.filter((item) => item.active || draft.lookingFor.includes(item.id)).map((item) => item.id)
   const districts = lists.districts.filter(
@@ -200,9 +225,8 @@ function EditForm({
     setDraft((current) => ({ ...current, ...change }))
   }
 
-  function submit(event: FormEvent) {
-    event.preventDefault()
-    // Only answers that changed are sent: an untouched field keeps its answer (or stays unanswered).
+  // What Save sends. Only answers that changed are sent: an untouched field keeps its answer (or stays unanswered).
+  function profileInput(): ProfileInput {
     const sections: { person: Person | null; slots: Slot[] }[] = [{ person: null, slots: layout.main }, ...layout.sections]
     const values: ProfileInput['values'] = sections.flatMap(({ person, slots }) =>
       slots.flatMap((slot) => {
@@ -213,7 +237,7 @@ function EditForm({
         return [{ fieldId: slot.field.id, substatusId: person?.substatusId ?? null, n: person?.n ?? 0, value }]
       }),
     )
-    const input: ProfileInput = {
+    return {
       lookingFor: draft.lookingFor,
       countryId: draft.countryId || null,
       districtId: draft.districtId || null,
@@ -221,10 +245,17 @@ function EditForm({
       birthDates: builtins.age ? people.map((person) => ({ substatusId: person.substatusId, n: person.n, date: draft.birthDates[person.key] ?? '' })) : [],
       values,
     }
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    const input = profileInput()
+    const sent = draft
     startTransition(async () => {
       if (!applying) {
         const result = await saveProfileAction(owner.slug, input)
         setMessage(result?.error ?? t.profiles.saved)
+        if (!result) setSaved(sent)
         return
       }
       // While applying, saving also sends the application once everything is there, and goes back to
@@ -233,6 +264,20 @@ function EditForm({
       if ('error' in result) setMessage(result.error)
       else if (result.profileComplete) goBack(`/${owner.slug}/pending`)
       else setMessage(t.profiles.savedFillRequired)
+    })
+  }
+
+  // "Add / remove linked profiles" leaves the page: unsaved changes (the About text) are saved first,
+  // then it opens (client feedback 261208). Linking is for members, never while applying.
+  function saveBeforeLinking(event: MouseEvent<HTMLFormElement>) {
+    const href = (event.target as HTMLElement).closest('a')?.getAttribute('href')
+    if (!href?.endsWith('/linked') || applying || JSON.stringify(draft) === JSON.stringify(saved)) return
+    event.preventDefault()
+    const input = profileInput()
+    startTransition(async () => {
+      const result = await saveProfileAction(owner.slug, input)
+      if (result) setMessage(result.error)
+      else router.push(href)
     })
   }
 
@@ -253,20 +298,32 @@ function EditForm({
         <FieldInput key={key} field={slot.field} label={slot.field.label} value={draft.values[key]} onChange={(value) => edit({ values: { ...draft.values, [key]: value } })} />
       )
     }
+    // Basic fields the admin made required (client feedback 261208).
+    const mustFill = (key: RequirableBuiltin) => lists.requiredBuiltins.includes(key)
     switch (slot.key) {
       case 'age': {
         const who = person ?? layout.mainPerson
         if (!who) return null
         return (
           <label key="age" className={fieldLabel}>
-            {t.profiles.birthDate}
-            <input
-              type="date"
-              value={draft.birthDates[who.key] ?? ''}
-              max={todayKey()}
-              onChange={(event) => edit({ birthDates: { ...draft.birthDates, [who.key]: event.target.value } })}
-              className={`${control} h-11`}
-            />
+            <span>
+              {t.profiles.birthDate}
+              {mustFill('age') ? <RequiredTag /> : null}
+            </span>
+            <span className="flex gap-2">
+              <input
+                type="date"
+                value={draft.birthDates[who.key] ?? ''}
+                max={todayKey()}
+                onChange={(event) => edit({ birthDates: { ...draft.birthDates, [who.key]: event.target.value } })}
+                className={`${control} h-11 min-w-0 flex-1`}
+              />
+              {draft.birthDates[who.key] ? (
+                <button type="button" onClick={() => edit({ birthDates: { ...draft.birthDates, [who.key]: '' } })} className={`${buttonClass('secondary')} shrink-0 font-normal`}>
+                  {t.profiles.clearDate}
+                </button>
+              ) : null}
+            </span>
           </label>
         )
       }
@@ -285,7 +342,10 @@ function EditForm({
       case 'country':
         return (
           <label key="country" className={fieldLabel}>
-            {t.profiles.country}
+            <span>
+              {t.profiles.country}
+              {mustFill('country') ? <RequiredTag /> : null}
+            </span>
             <select
               value={draft.countryId}
               onChange={(event) => {
@@ -308,7 +368,10 @@ function EditForm({
       case 'district':
         return (
           <label key="district" className={fieldLabel}>
-            {t.profiles.district}
+            <span>
+              {t.profiles.district}
+              {mustFill('district') ? <RequiredTag /> : null}
+            </span>
             <select value={draft.districtId} onChange={(event) => edit({ districtId: event.target.value })} className={`${control} h-11`} disabled={builtins.country && !draft.countryId}>
               <option value="">{t.profiles.choose}</option>
               {districts.map((district) => (
@@ -334,7 +397,7 @@ function EditForm({
   return (
     // grid-cols-1 is minmax(0, 1fr): a wide photo or a long choice never makes the form, and with it the
     // Save button, wider than the screen (client feedback 261205; iPhone Safari sizes it by the photo).
-    <form className="grid grid-cols-1 gap-5" onSubmit={submit}>
+    <form className="grid grid-cols-1 gap-5" onSubmit={submit} onClickCapture={saveBeforeLinking}>
       {layout.main.map((slot) => render(slot, null))}
       {layout.sections.map(({ person, slots }) => (
         <fieldset key={person.key} className="mt-2 grid min-w-0 grid-cols-1 gap-5">

@@ -14,7 +14,8 @@ export type MemberSettings = { member: boolean; applicationId: string | null; ca
 
 // F1 "Add to groups". Community admin: the settings and every group. Group admin: only the groups
 // they run (the database lists just those). Each tick is saved at once and shown at once; it goes
-// back if the database refuses it. The community admin also picks who runs each group ("Make admin").
+// back if the database refuses it. The community admin also picks who runs each group: several
+// admins per group ("Make admin" / "Remove admin", client feedback 261208).
 export function AssignGroups({ community, userId, settings, groups }: { community: string; userId: string; settings: MemberSettings | null; groups: GroupRow[] }) {
   const [shownGroups, setGroup] = useOptimistic(groups, (current, change: Pick<GroupRow, 'id'> & Partial<GroupRow>) =>
     current.map((group) => (group.id === change.id ? { ...group, ...change } : group)),
@@ -70,24 +71,30 @@ export function AssignGroups({ community, userId, settings, groups }: { communit
             checked={group.member}
             // The group admin can't be taken out (the database refuses it too): another admin first.
             locked={group.admin}
-            onChange={(member) => run(() => setGroup({ id: group.id, member }), () => setGroupMemberAction(community, group.id, userId, member))}
+            onChange={(member) => {
+              // Only community members join groups: say so instead of a failed tick (261208).
+              if (member && shownSettings && !shownSettings.member) setError(t.groups.memberFirst)
+              else run(() => setGroup({ id: group.id, member }), () => setGroupMemberAction(community, group.id, userId, member))
+            }}
             icon={<Avatar name={group.name} seed={group.id} size="sm" shape="square" />}
             extra={
-              group.admin ? (
-                <span className="shrink-0 rounded-full bg-accent/10 px-2.5 py-1 text-[13px] font-semibold text-accent">{t.groups.runsGroup}</span>
-              ) : shownSettings ? (
+              shownSettings ? (
+                // Community admin: make admin, or take it away (the database keeps the last admin).
                 <button
                   type="button"
-                  className="shrink-0 rounded-full border border-line-strong px-2.5 py-1 text-[13px] font-semibold text-ink hover:bg-hover"
+                  className={`shrink-0 rounded-full border px-2.5 py-1 text-[13px] font-semibold hover:bg-hover ${group.admin ? 'border-accent/40 text-accent' : 'border-line-strong text-ink'}`}
                   onClick={(event) => {
                     event.preventDefault()
-                    if (window.confirm(t.groups.makeAdminConfirm(group.name))) {
-                      run(() => setGroup({ id: group.id, member: true, admin: true }), () => setGroupAdminAction(community, group.id, userId))
+                    const admin = !group.admin
+                    if (window.confirm(admin ? t.groups.makeAdminConfirm(group.name) : t.groups.removeAdminConfirm(group.name))) {
+                      run(() => setGroup({ id: group.id, admin, ...(admin ? { member: true } : {}) }), () => setGroupAdminAction(community, group.id, userId, admin))
                     }
                   }}
                 >
-                  {t.groups.makeAdmin}
+                  {group.admin ? t.groups.removeAdmin : t.groups.makeAdmin}
                 </button>
+              ) : group.admin ? (
+                <span className="shrink-0 rounded-full bg-accent/10 px-2.5 py-1 text-[13px] font-semibold text-accent">{t.groups.runsGroup}</span>
               ) : null
             }
           />
@@ -125,11 +132,12 @@ function Row({
 }) {
   return (
     <li>
-      <label className={`flex min-h-14 items-center gap-3 px-4 py-2 ${disabled ? 'opacity-50' : 'cursor-pointer hover:bg-hover'}`}>
+      {/* The checkbox first and "Make admin" at the far end, so one is not tapped for the other (261208). */}
+      <label className={`flex min-h-14 min-w-0 items-center gap-3 px-4 py-2 ${disabled ? 'opacity-50' : 'cursor-pointer hover:bg-hover'}`}>
+        <input type="checkbox" checked={checked} disabled={disabled || locked} onChange={(event) => onChange(event.target.checked)} className="size-5 shrink-0" />
         {icon}
         <span className="min-w-0 flex-1 truncate text-[16px] font-semibold">{label}</span>
         {extra}
-        <input type="checkbox" checked={checked} disabled={disabled || locked} onChange={(event) => onChange(event.target.checked)} />
       </label>
     </li>
   )

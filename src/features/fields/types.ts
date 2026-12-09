@@ -36,6 +36,10 @@ export const BUILTINS = ['lookingFor', 'visibility', 'photo', 'score', 'age', 'c
 export type Builtin = (typeof BUILTINS)[number]
 export type Builtins = Record<Builtin, boolean>
 
+// Basic fields the admin can also make required before applying (client feedback 261208).
+export const REQUIRABLE_BUILTINS = ['photo', 'age', 'country', 'district'] as const satisfies readonly Builtin[]
+export type RequirableBuiltin = (typeof REQUIRABLE_BUILTINS)[number]
+
 // Basic fields with a place in the profile's order, among the fields. Status and "visible in search"
 // stay at the top. Age goes in each person's section.
 export const LAYOUT_BUILTINS = ['photo', 'lookingFor', 'age', 'country', 'district', 'place', 'score', 'links'] as const satisfies readonly Builtin[]
@@ -51,5 +55,6 @@ export type ProfileSchema = {
   districts: DistrictChoice[]
   fields: FieldDef[]
   builtins: Builtins
+  requiredBuiltins: RequirableBuiltin[] // shown ones only count (missingRequired)
   layout: LayoutItem[]
 }

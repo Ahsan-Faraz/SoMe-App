@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useOptimistic, useState, useTransition, type ReactNode } from 'react'
+import { useEffect, useOptimistic, useRef, useState, useTransition, type ReactNode } from 'react'
 import { Avatar } from '@/components/ui/Avatar'
 import { Icon } from '@/components/ui/Icon'
 import { t } from '@/lib/i18n'
@@ -160,6 +160,13 @@ function LinkComment({ slug, item, onError }: { slug: string; item: LinkedProfil
   const [justSaved, setJustSaved] = useState(false)
   const [pending, startTransition] = useTransition()
   const dirty = comment.trim() !== saved
+  const field = useRef<HTMLInputElement>(null)
+
+  // After a save the field lets go (client feedback 261208): no blinking cursor, the phone's keyboard
+  // closes. After the render, so the blur sees the saved text and doesn't save again.
+  useEffect(() => {
+    if (justSaved) field.current?.blur()
+  }, [justSaved])
 
   function save() {
     if (!dirty || pending) return
@@ -184,6 +191,7 @@ function LinkComment({ slug, item, onError }: { slug: string; item: LinkedProfil
       className="order-last flex w-full gap-2"
     >
       <input
+        ref={field}
         value={comment}
         maxLength={LINK_COMMENT_MAX}
         aria-label={t.linked.comment(item.username)}

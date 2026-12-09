@@ -40,19 +40,40 @@ export const searchableFields = (fields: readonly FieldDef[]) => fields.filter((
 
 // The filter's fields grouped like the profile (client feedback 261204): the main section first (no
 // heading), then one section per sub-status (The Man, The Woman, ...) in the profile builder's order.
-// A field asked of several people is listed once, under the first of them; one whose sub-statuses
-// are all gone stays in the main section.
-export type FilterSection = { id: string; label: string | null; fields: FieldDef[] } // id: the sub-status, or 'main'
+// A field asked of several people is listed under each of them (client feedback 261208), and a
+// condition there matches that person's answer only: its key is 'field id:sub-status id'
+// (search_profiles). One whose sub-statuses are all gone stays in the main section, by field id.
+export type FilterEntry = { key: string; field: FieldDef }
+export type FilterSection = { id: string; label: string | null; fields: FilterEntry[] } // id: the sub-status, or 'main'
+
+export const personKey = (fieldId: string, substatusId: string) => `${fieldId}:${substatusId}`
 
 export function filterSections(fields: readonly FieldDef[], substatuses: readonly Choice[]): FilterSection[] {
   const placed = new Set<string>()
   const people = substatuses.flatMap((substatus) => {
-    const own = fields.filter((field) => !placed.has(field.id) && field.substatuses?.includes(substatus.id))
+    const own = fields.filter((field) => field.substatuses?.includes(substatus.id))
     own.forEach((field) => placed.add(field.id))
-    return own.length ? [{ id: substatus.id, label: substatus.label, fields: own }] : []
+    return own.length ? [{ id: substatus.id, label: substatus.label, fields: own.map((field) => ({ key: personKey(field.id, substatus.id), field })) }] : []
   })
-  const main = fields.filter((field) => !placed.has(field.id))
+  const main = fields.filter((field) => !placed.has(field.id)).map((field) => ({ key: field.id, field }))
   return [...(main.length ? [{ id: 'main', label: null, fields: main }] : []), ...people]
+}
+
+// A filter saved before 261208 holds a per-person field by its id alone (anyone's answer). Shown
+// under the first person it is asked of, so it can be seen and changed.
+export function placeOldConditions(filter: ProfileFilter, sections: readonly FilterSection[]): ProfileFilter {
+  const shown = new Set(sections.flatMap((section) => section.fields.map((entry) => entry.key)))
+  const fields = { ...filter.fields }
+  let moved = false
+  for (const [key, cond] of Object.entries(filter.fields)) {
+    if (shown.has(key)) continue
+    const first = sections.flatMap((section) => section.fields).find((entry) => entry.field.id === key)
+    if (!first || fields[first.key]) continue
+    fields[first.key] = cond
+    delete fields[key]
+    moved = true
+  }
+  return moved ? { ...filter, fields } : filter
 }
 
 const lists = ['statuses', 'lookingFor', 'districts'] as const

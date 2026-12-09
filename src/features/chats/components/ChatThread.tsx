@@ -20,6 +20,7 @@ import { signPaths, withThumbnails } from '../images'
 import { CATCH_UP_LIMIT, isMessageRow, MESSAGE_PAGE, mergeMessages, newestSeq, pickReaction, toMessage, toReactions, type MessageRow } from '../messages'
 import type { ChatMessage, ChatRules } from '../types'
 import { useStickToBottom } from '../useStickToBottom'
+import { MessageText } from './MessageText'
 import type { ReactionDetail } from './PostSheet'
 
 const PostSheet = dynamic(() => import('./PostSheet').then((mod) => mod.PostSheet), { ssr: false })
@@ -563,7 +564,7 @@ export function ChatThread({
                     </p>
                   </div>
                 ) : null}
-                {message.body ? <p className={`mt-1 text-[16px] leading-normal whitespace-pre-wrap break-words ${message.state === 'sent' ? '' : 'opacity-60'}`}>{message.body}</p> : null}
+                {message.body ? <p className={`mt-1 text-[16px] leading-normal whitespace-pre-wrap break-words ${message.state === 'sent' ? '' : 'opacity-60'}`}><MessageText text={message.body} /></p> : null}
                 {message.image ? (
                   <figure className="mt-2 w-fit max-w-full">
                     <button type="button" onClick={() => void openImage(message)} aria-label={t.chats.picture} className="block overflow-hidden rounded-xl bg-sunken">

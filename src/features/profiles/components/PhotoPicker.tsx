@@ -66,13 +66,15 @@ export function PhotoPicker({
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50" role="dialog" aria-modal="true" aria-label={title} onClick={pending ? undefined : onClose}>
       <div className="w-full max-w-md rounded-t-3xl bg-canvas p-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl sm:mb-6 sm:rounded-3xl" onClick={(event) => event.stopPropagation()}>
         <p className="px-4 pt-2 pb-1 text-[14px] font-semibold text-muted">{title}</p>
-        <button type="button" disabled={pending} onClick={() => setCamera(true)} className={option}>
-          <span className="block text-[17px] font-semibold">{t.chats.camera}</span>
-          <span className="mt-0.5 block text-[14px] text-muted">{t.chats.cameraNote}</span>
-        </button>
-        <button type="button" disabled={pending} onClick={() => fileRef.current?.click()} className={`${option} text-[17px] font-semibold`}>
-          {t.chats.upload}
-        </button>
+        <div className="grid grid-cols-2 gap-2 px-2 py-2">
+          <button type="button" disabled={pending} onClick={() => setCamera(true)} className="grid min-h-16 content-center rounded-xl bg-accent px-3 py-2 text-center text-white hover:bg-accent-hover disabled:opacity-40">
+            <span className="text-[17px] font-semibold">{t.chats.camera}</span>
+            <span className="text-[13px] leading-tight text-white/85">{t.chats.cameraTag}</span>
+          </button>
+          <button type="button" disabled={pending} onClick={() => fileRef.current?.click()} className="min-h-16 rounded-xl bg-soft px-3 text-[17px] font-semibold hover:bg-soft-hover disabled:opacity-40">
+            {t.chats.upload}
+          </button>
+        </div>
         {removeId ? (
           <button type="button" disabled={pending} onClick={() => remove(removeId)} className={`${option} text-[17px] font-semibold text-danger`}>
             {t.profiles.removePhoto}

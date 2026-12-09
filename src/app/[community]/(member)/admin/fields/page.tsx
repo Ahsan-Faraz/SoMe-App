@@ -58,7 +58,7 @@ async function Content({ params }: PageProps<'/[community]/admin/fields'>) {
               />
             ))}
         </nav>
-        <BuiltinsForm community={community} builtins={schema.builtins} />
+        <BuiltinsForm community={community} builtins={schema.builtins} required={schema.requiredBuiltins} />
         <section className="grid grid-cols-1 gap-3">
           <h2 className="text-[13px] font-bold tracking-wide text-muted uppercase">{t.builder.order}</h2>
           <p className="text-[14px] text-ink-soft">{t.builder.orderHint}</p>

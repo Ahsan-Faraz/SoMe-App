@@ -47,3 +47,10 @@ export function deleteStartImage(path: unknown) {
   if (typeof path !== 'string' || path === '') return
   after(() => removeFiles('profile', [path]))
 }
+
+// A group picture set_group_icon or delete_group has just let go of, from the public `profile` bucket.
+// Only a path the database returned (set_group_icon checks the path is in the group's folder).
+export function deleteGroupIcon(path: unknown) {
+  if (typeof path !== 'string' || path === '') return
+  after(() => removeFiles('profile', [path]))
+}

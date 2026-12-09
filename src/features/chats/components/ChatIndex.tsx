@@ -16,12 +16,14 @@ export function ChatIndex({
   viewer,
   chats,
   now,
+  groupAdmin,
   pane = false,
 }: {
   community: string
   viewer: Viewer
   chats: ChatListItem[]
   now: number
+  groupAdmin: boolean // admin of at least one group: the shield, for "Group applications" (client feedback 261208)
   pane?: boolean
 }) {
   return (
@@ -33,8 +35,8 @@ export function ChatIndex({
         right={
           <span className="flex items-center">
             {pane ? null : <ThemeToggle className={`${iconButton} rail:hidden`} />}
-            {viewer.role === 'admin' ? (
-              <Link href={`/${community}/admin`} aria-label={t.chats.communityAdmin} title={t.chats.communityAdmin} className={iconButton}>
+            {viewer.role === 'admin' || groupAdmin ? (
+              <Link href={`/${community}/admin`} aria-label={viewer.role === 'admin' ? t.chats.communityAdmin : t.admin.groupAdmin} title={viewer.role === 'admin' ? t.chats.communityAdmin : t.admin.groupAdmin} className={iconButton}>
                 <Icon name="shield" className="size-[22px]" />
               </Link>
             ) : null}

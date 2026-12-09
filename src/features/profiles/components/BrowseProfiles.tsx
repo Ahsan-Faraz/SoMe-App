@@ -59,6 +59,7 @@ export function BrowseProfiles({
   const touch = useRef<{ x: number; y: number } | null>(null)
   const self = `/${community}/profiles/swipe`
   const kinds = useMemo(() => new Map(fields.map((field) => [field.id, field.kind])), [fields])
+  const retired = useMemo(() => new Set(fields.flatMap((field) => field.choices.filter((choice) => !choice.active).map((choice) => choice.id))), [fields])
 
   const last = Math.max(cards.length - 1, 0)
   const position = Math.min(index, last)
@@ -86,10 +87,10 @@ export function BrowseProfiles({
         .then(({ data, error }) => {
           if (error) return void requested.current.delete(id)
           // Null when the profile can't be seen any more (hidden or blocked since the list loaded).
-          setAnswers((loaded) => ({ ...loaded, [id]: data ? toAnswers(data as unknown as AnswerRows, kinds) : noAnswers }))
+          setAnswers((loaded) => ({ ...loaded, [id]: data ? toAnswers(data as unknown as AnswerRows, kinds, retired) : noAnswers }))
         })
     }
-  }, [kinds, next?.id, profile?.id, search.communityId])
+  }, [kinds, retired, next?.id, profile?.id, search.communityId])
 
   // Desktop: ← and → move between profiles.
   useEffect(() => {

@@ -6,7 +6,7 @@ import { getCommunity } from '@/features/communities/queries'
 import { isBool, isRecord, isUuid } from '@/lib/guards'
 import { t } from '@/lib/i18n'
 import { GROUP_HEADLINE_MAX, HEADLINE_MAX, FIELD_TEXT_MAX, LONG_TEXT_MAX, NAME_MAX } from '@/lib/limits'
-import { deletePrivateFiles } from '@/lib/supabase/private-files'
+import { deleteGroupIcon, deletePrivateFiles } from '@/lib/supabase/private-files'
 import { createClient } from '@/lib/supabase/server'
 import type { GroupForm } from './types'
 
@@ -65,10 +65,26 @@ export async function deleteGroupAction(slug: string, groupId: string): Promise<
   const community = await communityId(slug)
   if (!community) return { error: t.common.error }
   const supabase = await createClient()
+  // The group's picture goes with it (client feedback 261208).
+  const icon = await supabase.rpc('group_icon', { p_community: community, p_chat: groupId })
   const { data, error } = await supabase.rpc('delete_group', { p_community: community, p_chat: groupId })
   if (error) return { error: errorText(error.code) }
   deletePrivateFiles(data)
+  deleteGroupIcon(icon.data)
   redirect(`/${slug}/chats`, RedirectType.replace)
+}
+
+// "Edit group" picture (client feedback 261208): a file just uploaded to the group's folder, or null to
+// remove it. The replaced file is deleted after the response.
+export async function setGroupIconAction(slug: string, groupId: string, path: string | null): Promise<GroupResult> {
+  if (!isUuid(groupId) || (path !== null && (typeof path !== 'string' || path.length > 200))) return { error: t.common.error }
+  const community = await communityId(slug)
+  if (!community) return { error: t.common.error }
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc('set_group_icon', { p_community: community, p_chat: groupId, p_path: path as string })
+  if (error) return { error: errorText(error.code) }
+  deleteGroupIcon(data)
+  refresh()
 }
 
 // A2/A24 "Join" a group that allows direct join; then its chat.
@@ -89,20 +105,20 @@ export async function setGroupMemberAction(slug: string, groupId: string, userId
   if (!community) return { error: t.common.error }
   const supabase = await createClient()
   const { data, error } = await supabase.rpc('set_group_member', { p_community: community, p_chat: groupId, p_user: userId, p_on: on })
-  if (error) return { error: errorText(error.code) }
+  if (error) return { error: on && error.code === '22023' ? t.groups.memberFirst : errorText(error.code) }
   deletePrivateFiles(data)
   refresh()
 }
 
-// F1 "Make admin" (community admin): this member runs the group, added first if needed; the group's
-// admin until now stays in it as a member (one admin per group, D10).
-export async function setGroupAdminAction(slug: string, groupId: string, userId: string): Promise<GroupResult> {
-  if (!isUuid(groupId) || !isUuid(userId)) return { error: t.common.error }
+// F1 "Make admin" / "Remove admin" (community admin, client feedback 261208): a group can have several
+// admins; the last one can't lose the role.
+export async function setGroupAdminAction(slug: string, groupId: string, userId: string, admin: boolean): Promise<GroupResult> {
+  if (!isUuid(groupId) || !isUuid(userId) || !isBool(admin)) return { error: t.common.error }
   const community = await communityId(slug)
   if (!community) return { error: t.common.error }
   const supabase = await createClient()
-  const { error } = await supabase.rpc('set_group_admin', { p_community: community, p_chat: groupId, p_user: userId })
-  if (error) return { error: errorText(error.code) }
+  const { error } = await supabase.rpc('set_group_admin_role', { p_community: community, p_chat: groupId, p_user: userId, p_admin: admin })
+  if (error) return { error: error.code === '55000' ? t.groups.lastAdmin : errorText(error.code) }
   refresh()
 }
 

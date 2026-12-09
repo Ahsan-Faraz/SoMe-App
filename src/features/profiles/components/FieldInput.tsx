@@ -16,7 +16,7 @@ export function RequiredTag() {
 }
 
 // One schema-driven input for every field type except photo (photos are saved as they are taken).
-// A retired choice stays shown while it is the saved answer, so saving again keeps it.
+// Retired choices are never offered (the profile query already leaves them out of the answers).
 export function FieldInput({ field, label, value, onChange }: { field: FieldDef; label: string; value: FieldValue | undefined; onChange: (value: FieldValue) => void }) {
   const name = (
     <span>
@@ -26,7 +26,7 @@ export function FieldInput({ field, label, value, onChange }: { field: FieldDef;
   )
   const text = typeof value === 'string' ? value : ''
   const picked = Array.isArray(value) ? value : typeof value === 'string' && value ? [value] : []
-  const choices = field.choices.filter((choice) => choice.active || picked.includes(choice.id))
+  const choices = field.choices.filter((choice) => choice.active)
   switch (field.kind) {
     case 'yes_no':
       return (

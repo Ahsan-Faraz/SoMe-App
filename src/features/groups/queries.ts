@@ -26,6 +26,15 @@ async function rpcOf(slug: string, chatId: string): Promise<{ communityId: strin
   return { communityId: community.id, supabase: await createClient() }
 }
 
+// The group's picture (client feedback 261208), or null for the coloured letter.
+export const getGroupIcon = cache(async (slug: string, chatId: string): Promise<string | null> => {
+  const ctx = await rpcOf(slug, chatId)
+  if (!ctx) return null
+  const { data, error } = await ctx.supabase.rpc('group_icon', { p_community: ctx.communityId, p_chat: chatId })
+  if (error) throw error
+  return data ? profilePhotoUrl(data) : null
+})
+
 // A10 and the group's admin screens: the settings and Info 1–3. cache(): a page and the scope share it.
 export const getGroupSettings = cache(async (slug: string, chatId: string): Promise<{ group: GroupForm; infos: InfoPost[] } | null> => {
   const ctx = await rpcOf(slug, chatId)
@@ -133,3 +142,15 @@ export async function listGroupCandidates(slug: string, groupId: string): Promis
   if (error) throw error
   return data.map((row) => ({ id: row.user_id, username: row.username, icon: row.icon ? profilePhotoUrl(row.icon) : null }))
 }
+
+// The groups you are admin of, with their open applications, most first (client feedback 261208:
+// the shield in Chats for group admins, and its "Group applications" list). cache(): the Chats page
+// and its layout share it.
+export const listMyAdminGroups = cache(async (slug: string): Promise<{ id: string; name: string; open: number }[]> => {
+  const community = await getCommunity(slug)
+  if (!community) return []
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc('my_admin_groups', { p_community: community.id })
+  if (error) throw error
+  return data.map((row) => ({ id: row.chat_id, name: row.name, open: row.open_applications }))
+})
