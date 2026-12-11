@@ -49,8 +49,10 @@ Run on the VPS as root, from `~/wp` with the files copied there flat (`scp ... p
 | `vps/wordpress-backup.sh` | The nightly backup (installed as `/usr/local/sbin/wordpress-backup`). |
 
 The must-use plugins (`deploy/vps/wp-mu-plugins/`): `some-hardening.php` (login names, errors,
-generator tag), `some-mail.php` (mail through Brevo's API), and `theirl-preview.php`, which lets a
-logged-in editor see the pages at `https://<domain>/index.php?page_id=<id>` before the switch. Delete
+generator tag), `some-mail.php` (mail through Brevo's API), `some-install.php` (adding a WordPress
+page to a phone home screen installs the app: manifest + app tags, the app's home-screen icon), and
+`theirl-preview.php`, which lets a logged-in editor see the pages at
+`https://<domain>/index.php?page_id=<id>` before the switch. Delete
 the preview plugin at the switch.
 
 ## Day to day
