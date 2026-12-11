@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# The must-use plugins (hardening, mail via Brevo) and the mail settings for the WordPress sites named
-# on the command line; touches nothing else (no nginx, no other site). Run as root from the folder
-# holding some-hardening.php and some-mail.php:
+# The must-use plugins (hardening, mail via Brevo, home-screen install) and the mail settings for the
+# WordPress sites named on the command line; touches nothing else (no nginx, no other site). Run as
+# root from the folder holding some-hardening.php, some-mail.php and some-install.php:
 #   sudo bash wordpress-plugins.sh theirl.net [other.domain ...]
 # Run it again after a new Brevo key: it rewrites each site's secrets.php from the app's settings.
 set -euo pipefail
@@ -13,7 +13,7 @@ for d in "$@"; do
   [[ -f /srv/wp/$d/public/wp-config.php ]] || { echo "no WordPress for $d (run wordpress-setup.sh first)" >&2; exit 1; }
 done
 # A must-use plugin with a syntax error would take the site down: check them before anything else.
-for p in some-hardening.php some-mail.php; do
+for p in some-hardening.php some-mail.php some-install.php; do
   [[ -f $here/$p ]] || { echo "missing $here/$p" >&2; exit 1; }
   php -l "$here/$p" >/dev/null || { echo "$p does not parse" >&2; exit 1; }
 done
@@ -27,7 +27,7 @@ for d in "$@"; do
   s=${d//./-}
   root=/srv/wp/$d
   install -d -o "wp-$s" -g www-data -m 2750 "$root/public/wp-content/mu-plugins"
-  install -o "wp-$s" -g "wp-$s" -m 640 "$here/some-hardening.php" "$here/some-mail.php" "$root/public/wp-content/mu-plugins/"
+  install -o "wp-$s" -g "wp-$s" -m 640 "$here/some-hardening.php" "$here/some-mail.php" "$here/some-install.php" "$root/public/wp-content/mu-plugins/"
   if [[ -n $key ]]; then
     # Outside the web folder; readable by root and the site's PHP only. printf is a shell builtin,
     # so the key never shows on a command line.
