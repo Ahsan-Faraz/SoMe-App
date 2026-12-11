@@ -310,20 +310,13 @@ function EditForm({
               {t.profiles.birthDate}
               {mustFill('age') ? <RequiredTag /> : null}
             </span>
-            <span className="flex gap-2">
-              <input
-                type="date"
-                value={draft.birthDates[who.key] ?? ''}
-                max={todayKey()}
-                onChange={(event) => edit({ birthDates: { ...draft.birthDates, [who.key]: event.target.value } })}
-                className={`${control} h-11 min-w-0 flex-1`}
-              />
-              {draft.birthDates[who.key] ? (
-                <button type="button" onClick={() => edit({ birthDates: { ...draft.birthDates, [who.key]: '' } })} className={`${buttonClass('secondary')} shrink-0 font-normal`}>
-                  {t.profiles.clearDate}
-                </button>
-              ) : null}
-            </span>
+            <input
+              type="date"
+              value={draft.birthDates[who.key] ?? ''}
+              max={todayKey()}
+              onChange={(event) => edit({ birthDates: { ...draft.birthDates, [who.key]: event.target.value } })}
+              className={`${control} h-11`}
+            />
           </label>
         )
       }
