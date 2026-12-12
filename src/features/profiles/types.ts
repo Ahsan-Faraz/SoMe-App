@@ -22,6 +22,7 @@ export type ProfileCard = {
   lookingFor: string[] // Status labels
   photo: MainPhoto | null // the profile image (thumbnail)
   answers: CardAnswer[] // the fields marked "Shown on card", in the profile order
+  activeAt: string // Last activity, the list's order (newest first) and its keyset; -infinity = never
 }
 
 // One "Shown on card" field on a card: its label and the answer as text (each person's, joined).
@@ -34,7 +35,7 @@ export type LinkedProfile = { id: string; username: string; icon: string | null;
 // One person of the profile's Status. birthDate ('YYYY-MM-DD' or '') only on your own profile.
 export type ProfilePerson = { substatusId: string | null; n: number; birthDate: string; age: number | null }
 
-export type Profile = Omit<ProfileCard, 'photo' | 'stars' | 'answers'> & {
+export type Profile = Omit<ProfileCard, 'photo' | 'stars' | 'answers' | 'activeAt'> & {
   own: boolean
   state: 'profile' | 'applied' | 'approved' | 'rejected' | 'removed'
   lookingForIds: string[]

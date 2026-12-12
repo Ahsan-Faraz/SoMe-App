@@ -6,19 +6,29 @@ import { Icon } from '@/components/ui/Icon'
 import { t } from '@/lib/i18n'
 import type { Owner } from '../photo'
 import type { ProfilePhoto } from '../types'
+import { fieldLabel, RequiredTag } from './FieldInput'
 import { FullPhoto } from './FullPhoto'
 
 // The upload code and Supabase client load only when the photo is being changed.
 const PhotoPicker = dynamic(() => import('./PhotoPicker').then((mod) => mod.PhotoPicker), { ssr: false })
 
 // The profile image: the icon and the photo on the Profiles list, shown full width at its place in
-// the profile. On your own profile (owner set) it can be taken, uploaded, changed or removed.
-export function ProfileImage({ photo, owner, eager = false }: { photo: ProfilePhoto | null; owner: Owner | null; eager?: boolean }) {
+// the profile. On your own profile (owner set) it can be taken, uploaded, changed or removed, under its
+// name, with "Required" when the admin made it required (client feedback 261212).
+export function ProfileImage({ photo, owner, eager = false, required = false }: { photo: ProfilePhoto | null; owner: Owner | null; eager?: boolean; required?: boolean }) {
   const [picking, setPicking] = useState(false)
   if (!photo && !owner) return null
 
   return (
     <div className="grid min-w-0 grid-cols-1 gap-2">
+      {owner ? (
+        <span className={fieldLabel}>
+          <span>
+            {t.profiles.photo}
+            {required ? <RequiredTag /> : null}
+          </span>
+        </span>
+      ) : null}
       {photo ? <FullPhoto photo={photo} alt={t.profiles.photo} eager={eager} /> : null}
       {owner ? (
         <button

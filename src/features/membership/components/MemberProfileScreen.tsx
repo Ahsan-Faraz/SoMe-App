@@ -7,6 +7,7 @@ import { getProfileSchema } from '@/features/fields/queries'
 import { ProfileActions } from '@/features/profiles/components/ProfileActions'
 import { ProfileView } from '@/features/profiles/components/ProfileView'
 import { getProfile } from '@/features/profiles/queries'
+import { withBack } from '@/lib/back'
 import { getMemberRecord } from '../queries'
 import type { Scope } from '../types'
 import { ApproveButton, MemberPanel } from './MemberPanel'
@@ -60,6 +61,7 @@ export async function MemberProfileScreen({
         schema={schema}
         section={null}
         linkBase={base}
+        here={backHref === base ? `${base}/${userId}` : withBack(`${base}/${userId}`, backHref)}
         admin={record ? <MemberPanel community={community} scope={scopeRef} seed={record} statusId={profile.statusId} statuses={schema.statuses} /> : null}
       />
     </Screen>

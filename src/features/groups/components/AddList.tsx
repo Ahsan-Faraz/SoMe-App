@@ -59,8 +59,17 @@ export function AddList({ community, communityId, groupId, people }: { community
       <div className="px-4 py-3">
         <label className="flex h-11 items-center gap-2 rounded-xl bg-rail px-3 text-ink focus-within:ring-2 focus-within:ring-accent">
           <Icon name="search" className="size-5" />
+          {/* Not "username" and no autofill: iPhone took it for a login and offered saved passwords
+              (client feedback 261212). */}
           <input
             type="search"
+            name="group-member-search"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            data-1p-ignore
+            data-lpignore="true"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t.groups.filter}

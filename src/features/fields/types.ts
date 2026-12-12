@@ -36,8 +36,9 @@ export const BUILTINS = ['lookingFor', 'visibility', 'photo', 'score', 'age', 'c
 export type Builtin = (typeof BUILTINS)[number]
 export type Builtins = Record<Builtin, boolean>
 
-// Basic fields the admin can also make required before applying (client feedback 261208).
-export const REQUIRABLE_BUILTINS = ['photo', 'age', 'country', 'district'] as const satisfies readonly Builtin[]
+// Basic fields the admin can also make required before applying (client feedback 261208; Looking for
+// since 261212).
+export const REQUIRABLE_BUILTINS = ['photo', 'lookingFor', 'age', 'country', 'district'] as const satisfies readonly Builtin[]
 export type RequirableBuiltin = (typeof REQUIRABLE_BUILTINS)[number]
 
 // Basic fields with a place in the profile's order, among the fields. Status and "visible in search"

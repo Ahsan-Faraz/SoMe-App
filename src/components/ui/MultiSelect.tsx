@@ -4,7 +4,9 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { Icon } from './Icon'
 
 // Multi-select drop-down: a closed field showing the choices; opens a list of checkboxes in place
-// (in the page flow, so it never hides under a sticky bar).
+// (in the page flow, so it never hides under a sticky bar). Opened low on the screen, the page scrolls
+// just enough to show the whole list, above a sticky Save bar (client feedback 261212: you had to scroll
+// to see the choices).
 export function MultiSelect({
   label,
   options,
@@ -27,6 +29,7 @@ export function MultiSelect({
   format?: (option: string) => string
 }) {
   const ref = useRef<HTMLDetailsElement>(null)
+  const list = useRef<HTMLUListElement>(null)
 
   // Close when tapping anywhere else, like a native select.
   useEffect(() => {
@@ -46,12 +49,18 @@ export function MultiSelect({
           {tag}
         </span>
       ) : null}
-      <details ref={ref} className="group">
+      <details
+        ref={ref}
+        className="group"
+        onToggle={(event) => {
+          if (event.currentTarget.open) list.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+        }}
+      >
         <summary className="flex h-11 cursor-pointer list-none items-center gap-2 rounded-xl border border-line-strong bg-canvas px-3 text-[16px] text-ink group-open:border-accent [&::-webkit-details-marker]:hidden">
           <span className={`min-w-0 flex-1 truncate ${value.length ? '' : 'text-muted'}`}>{value.length ? value.map(format).join(', ') : placeholder}</span>
           <Icon name="chevronRight" className="size-5 rotate-90 text-muted transition-transform group-open:-rotate-90" />
         </summary>
-        <ul role="group" aria-label={label} className="mt-1 max-h-64 overflow-y-auto overscroll-contain rounded-xl border border-line bg-canvas py-1">
+        <ul ref={list} role="group" aria-label={label} className="mt-1 max-h-64 scroll-mb-24 overflow-y-auto overscroll-contain rounded-xl border border-line bg-canvas py-1">
           {options.map((option) => (
             <li key={option}>
               <label className="flex cursor-pointer items-center gap-3 px-3 py-2.5 text-[16px] hover:bg-hover">

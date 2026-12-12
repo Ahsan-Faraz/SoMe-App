@@ -15,6 +15,7 @@ import { saveApplyingProfileAction, saveProfileAction, setStatusAction, setVisib
 import { valueKey, type FieldValue } from '../fields'
 import type { Owner } from '../photo'
 import { missingRequired } from '../required'
+import { sectionHeadline } from '../styles'
 import type { Profile } from '../types'
 import { control, FieldInput, fieldLabel, RequiredTag } from './FieldInput'
 import { PhotoField } from './PhotoField'
@@ -330,6 +331,7 @@ function EditForm({
             value={draft.lookingFor}
             onChange={(lookingFor) => edit({ lookingFor })}
             placeholder={t.profiles.choose}
+            tag={mustFill('lookingFor') ? <RequiredTag /> : null}
           />
         )
       case 'country':
@@ -393,8 +395,8 @@ function EditForm({
     <form className="grid grid-cols-1 gap-5" onSubmit={submit} onClickCapture={saveBeforeLinking}>
       {layout.main.map((slot) => render(slot, null))}
       {layout.sections.map(({ person, slots }) => (
-        <fieldset key={person.key} className="mt-2 grid min-w-0 grid-cols-1 gap-5">
-          {layout.sections.length > 1 ? <legend className="mb-1 w-full border-b border-line pb-1 text-[17px] font-bold">{person.label}</legend> : null}
+        <fieldset key={person.key} className="mt-6 grid min-w-0 grid-cols-1 gap-5">
+          {layout.sections.length > 1 ? <legend className={`${sectionHeadline} mb-5`}>{person.label}</legend> : null}
           {slots.map((slot) => render(slot, person))}
         </fieldset>
       ))}

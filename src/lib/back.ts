@@ -4,3 +4,10 @@ export function backFrom(value: string | string[] | undefined, community: string
   const back = Array.isArray(value) ? value[0] : value
   return back?.startsWith(`/${community}/`) && !back.startsWith('//') ? back : fallback
 }
+
+// A path with "?back=", for a screen to return to. A back link longer than this is dropped (a long
+// chain of linked profiles): Back then goes to the screen's usual place.
+const BACK_MAX = 1000
+export function withBack(path: string, back: string): string {
+  return back.length > BACK_MAX ? path : `${path}?back=${encodeURIComponent(back)}`
+}

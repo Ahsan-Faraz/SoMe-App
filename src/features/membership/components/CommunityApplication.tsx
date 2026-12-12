@@ -222,7 +222,8 @@ export function CommunityApplication({
                   if (await save()) router.push(profileHref)
                 })
               }
-              className={`${buttonClass('secondary')} disabled:opacity-50`}
+              // Blue once the parts above are done, so it reads as the next step (client feedback 261212).
+              className={`${buttonClass(complete ? 'primary' : 'secondary')} disabled:opacity-50`}
             >
               {!sent && missing.length ? t.apply.createProfile : t.apply.editProfile}
             </button>

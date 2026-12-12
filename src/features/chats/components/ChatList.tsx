@@ -2,22 +2,75 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useDeferredValue, useEffect, useRef, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Avatar } from '@/components/ui/Avatar'
 import { Icon } from '@/components/ui/Icon'
 import { formatChatTime } from '@/lib/format'
 import { t } from '@/lib/i18n'
+import { createClient } from '@/lib/supabase/browser'
+import { CHAT_LIST_PAGE, toChatListItem } from '../list'
 import type { ChatListItem } from '../types'
 
-// A1. The list is the server's (chat_list: unread first, then newest). It reloads when the app comes
-// back to the screen and when the list is shown again after another page; there is no live channel
-// for the list (docs/backend-design.md §8). The chat that is open (desktop) shows no unread number.
-export function ChatList({ community, chats, now }: { community: string; chats: ChatListItem[]; now: number }) {
+// Start loading the next page this far before the end of the list.
+const LOAD_AHEAD = '600px'
+// Wait this long after the last key before searching the server.
+const SEARCH_DELAY_MS = 250
+
+// A1. The first page is the server's (chat_list_page: unread first, then newest); the next pages load
+// on scroll, and a search looks through all chats, not only the loaded ones (client feedback 261212).
+// It reloads when the app comes back to the screen and when the list is shown again after another
+// page; there is no live channel for the list (docs/backend-design.md §8). The chat that is open
+// (desktop) shows no unread number.
+export function ChatList({ community, communityId, chats, now }: { community: string; communityId: string; chats: ChatListItem[]; now: number }) {
   const path = usePathname()
   const router = useRouter()
   const shown = useRef(false)
   const [query, setQuery] = useState('')
   const deferredQuery = useDeferredValue(query.trim().toLowerCase())
+  const [more, setMore] = useState<ChatListItem[]>([])
+  const [done, setDone] = useState(chats.length < CHAT_LIST_PAGE)
+  const [found, setFound] = useState<{ query: string; chats: ChatListItem[] } | null>(null)
+  const loading = useRef(false)
+  const end = useRef<HTMLDivElement>(null)
+
+  // A refreshed first page keeps the pages already loaded; a chat is never listed twice.
+  const all = useMemo(() => {
+    const first = new Set(chats.map((chat) => chat.id))
+    return [...chats, ...more.filter((chat) => !first.has(chat.id))]
+  }, [chats, more])
+
+  const loadMore = useCallback(async () => {
+    if (loading.current || done) return
+    loading.current = true
+    const { data, error } = await createClient().rpc('chat_list_page', { p_community: communityId, p_limit: CHAT_LIST_PAGE, p_offset: all.length })
+    loading.current = false
+    // A failed page is tried again on the next scroll.
+    if (error) return
+    setMore((current) => [...current, ...data.map(toChatListItem)])
+    if (data.length < CHAT_LIST_PAGE) setDone(true)
+  }, [all.length, communityId, done])
+
+  useEffect(() => {
+    const node = end.current
+    if (!node || done || deferredQuery) return
+    const observer = new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting) && void loadMore(), { rootMargin: LOAD_AHEAD })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [deferredQuery, done, loadMore])
+
+  // With chats not loaded yet, the search asks the server (the name, or the other person's username).
+  useEffect(() => {
+    if (!deferredQuery || done) return
+    let stale = false
+    const timer = setTimeout(async () => {
+      const { data, error } = await createClient().rpc('chat_list_page', { p_community: communityId, p_limit: 100, p_query: deferredQuery })
+      if (!stale && !error) setFound({ query: deferredQuery, chats: data.map(toChatListItem) })
+    }, SEARCH_DELAY_MS)
+    return () => {
+      stale = true
+      clearTimeout(timer)
+    }
+  }, [communityId, deferredQuery, done])
 
   // Pages stay alive between visits (Activity): this runs again each time the list is shown.
   useEffect(() => {
@@ -30,7 +83,12 @@ export function ChatList({ community, chats, now }: { community: string; chats: 
     return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [router])
 
-  const visible = deferredQuery ? chats.filter((chat) => chat.name.toLowerCase().includes(deferredQuery)) : chats
+  // While the server search runs, the loaded chats that match show at once.
+  const visible = !deferredQuery
+    ? all
+    : !done && found?.query === deferredQuery
+      ? found.chats
+      : all.filter((chat) => chat.name.toLowerCase().includes(deferredQuery))
 
   return (
     <>
@@ -87,6 +145,7 @@ export function ChatList({ community, chats, now }: { community: string; chats: 
           })}
         </ul>
       )}
+      <div ref={end} aria-hidden />
     </>
   )
 }

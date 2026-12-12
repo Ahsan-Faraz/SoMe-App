@@ -28,8 +28,9 @@ const PictureSheet = dynamic(() => import('./PictureSheet').then((mod) => mod.Pi
 const ImageViewer = dynamic(() => import('./ImageViewer').then((mod) => mod.ImageViewer), { ssr: false })
 
 const LONG_PRESS_MS = 450
-// Older messages start loading this close to the top, so scrolling up rarely waits.
-const OLDER_AT_PX = 600
+// Older messages start loading this close to the top (about two phone screens), so scrolling up
+// rarely reaches the top before they are there.
+const OLDER_AT_PX = 1500
 // New messages keep the view at the bottom only when you are already there (else you are reading back).
 const NEAR_BOTTOM_PX = 150
 // A picture in the chat is at most this tall; it keeps its own shape (no cropping).
@@ -123,7 +124,7 @@ export function ChatThread({
     if (!element || mode === null) return
     if (mode === 'bottom') {
       element.scrollTop = element.scrollHeight
-      // Off-screen posts use an estimated height (content-visibility); settle once they are drawn.
+      // Pictures and link previews may still change the height: settle once they are drawn.
       const frame = requestAnimationFrame(() => (element.scrollTop = element.scrollHeight))
       return () => cancelAnimationFrame(frame)
     }
@@ -518,12 +519,14 @@ export function ChatThread({
         }}
       >
         {older ? <p className="pt-4 text-center text-[13px] text-muted">{t.chats.loadingOlder}</p> : null}
+        {/* No content-visibility on the messages: their real heights are known before they scroll into
+            view. With estimated heights the list jumped while scrolling up, since iPhone Safari does not
+            keep the view in place when posts above it change size (client feedback 261212). */}
         <ol ref={list} className="flex flex-col gap-5 px-4 py-4 sm:px-8 lg:px-10">
           {items.map((message) => (
             <li
               key={message.id}
               className="flex gap-3 pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]"
-              style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 96px' }}
               onContextMenu={(event) => {
                 event.preventDefault()
                 if (message.seq !== null) setSelected(message)

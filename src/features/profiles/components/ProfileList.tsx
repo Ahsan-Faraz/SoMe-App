@@ -11,7 +11,7 @@ import { t } from '@/lib/i18n'
 import type { Viewer } from '@/features/auth/types'
 import type { Builtins } from '@/features/fields/types'
 import type { ProfileSearch } from '../cards'
-import { filterCount } from '../filter'
+import { filterCount, filterKey } from '../filter'
 import { MAX_STARS } from '../options'
 import type { ProfileCard } from '../types'
 import { useCardPages } from '../useCardPages'
@@ -25,7 +25,8 @@ const LOAD_AHEAD = '600px'
 
 const headerButton = 'relative inline-flex size-11 items-center justify-center rounded-full text-ink hover:bg-hover'
 
-// A5: search_profiles through the saved filter (G1), best score first, more pages on scroll.
+// A5: search_profiles_active through the saved filter (G1), latest activity first (client feedback
+// 261212), more pages on scroll.
 // builtins: the basic fields this community shows; the others are left off the cards.
 export function ProfileList({
   community,
@@ -50,6 +51,43 @@ export function ProfileList({
     if (shown.current) router.refresh()
     shown.current = true
   }, [router])
+
+  // Back from a profile lands where you were in the list (client feedback 261212). The place is kept
+  // for this tab and this filter; when the list starts over, pages load until it is reached again.
+  const place = useRef<number | null>(null)
+  const placeKey = `profiles-place:${community}:${filterKey(search.filter)}`
+  useEffect(() => {
+    const scroller = end.current?.closest('main')
+    if (!scroller) return
+    const saved = Number(sessionStorage.getItem(placeKey))
+    place.current = saved > 0 ? saved : null
+    if (place.current) scroller.scrollTop = place.current
+    let frame = 0
+    const onScroll = () => {
+      cancelAnimationFrame(frame)
+      // A list hidden behind another page (kept alive) reads 0: not a place.
+      frame = requestAnimationFrame(() => scroller.clientHeight > 0 && sessionStorage.setItem(placeKey, String(Math.round(scroller.scrollTop))))
+    }
+    // Your own scrolling wins over a place still being restored.
+    const onUser = () => (place.current = null)
+    scroller.addEventListener('scroll', onScroll, { passive: true })
+    for (const type of ['wheel', 'touchstart', 'keydown'] as const) scroller.addEventListener(type, onUser, { passive: true })
+    return () => {
+      cancelAnimationFrame(frame)
+      scroller.removeEventListener('scroll', onScroll)
+      for (const type of ['wheel', 'touchstart', 'keydown'] as const) scroller.removeEventListener(type, onUser)
+    }
+  }, [placeKey])
+
+  // A place further down than the cards loaded so far: try again as each page arrives.
+  useEffect(() => {
+    const scroller = end.current?.closest('main')
+    const target = place.current
+    if (!scroller || target === null) return
+    scroller.scrollTop = target
+    if (scroller.scrollTop >= target - 2 || done) place.current = null
+    else void loadMore()
+  }, [cards.length, done, loadMore])
 
   useEffect(() => {
     const node = end.current

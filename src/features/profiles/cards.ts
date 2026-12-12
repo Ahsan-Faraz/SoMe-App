@@ -14,7 +14,7 @@ import type { CardAnswer, ProfileCard, ProfilePhoto } from './types'
 // One page of the Profiles list and swipe (A5, A27).
 export const CARDS_PAGE = 30
 
-type CardRow = Database['public']['Functions']['search_profiles']['Returns'][number]
+type CardRow = Database['public']['Functions']['search_profiles_active']['Returns'][number]
 
 // The names of the ids a card carries (statuses, countries, districts), from the cached builder.
 export type CardLabels = Record<string, string>
@@ -34,7 +34,7 @@ export function cardLabels(schema: ProfileSchema): CardLabels {
 
 const label = (labels: CardLabels, id: string | null) => (id ? (labels[id] ?? '') : '')
 
-// The "Shown on card" answers as search_profiles gives them, in the profile order: {f: field, k: kind,
+// The "Shown on card" answers as search_profiles_active gives them, in the profile order: {f: field, k: kind,
 // v: values} (choice ids, yes/no as booleans, the rest as text). Each person's answer, joined.
 function cardAnswers(json: Json | null, labels: CardLabels): CardAnswer[] {
   if (!Array.isArray(json)) return []
@@ -65,13 +65,14 @@ export function toCard(row: CardRow, labels: CardLabels): ProfileCard {
     lookingFor: (row.looking_for ?? []).map((id) => label(labels, id)).filter(Boolean),
     photo: row.photo_thumb ? { src: profilePhotoUrl(row.photo_thumb), verified: Boolean(row.photo_taken_in_app), date: '' } : null,
     answers: cardAnswers(row.answers, labels),
+    activeAt: row.active_at,
   }
 }
 
 // Where the next page starts: after the last card (score, user).
 export function nextPage(cards: readonly ProfileCard[]) {
   const last = cards.at(-1)
-  return last ? { p_after_score: last.score, p_after_user: last.id } : {}
+  return last ? { p_after_active: last.activeAt, p_after_user: last.id } : {}
 }
 
 // A profile's answers as public.profile() returns them, keyed by valueKey(field, person).

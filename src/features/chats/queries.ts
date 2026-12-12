@@ -2,10 +2,10 @@ import 'server-only'
 import { cache } from 'react'
 import { getCommunity } from '@/features/communities/queries'
 import { getProfileSchema } from '@/features/fields/queries'
-import { profilePhotoUrl } from '@/features/profiles/photo'
 import { isUuid } from '@/lib/guards'
 import { createClient } from '@/lib/supabase/server'
 import { withThumbnails } from './images'
+import { CHAT_LIST_PAGE, toChatListItem } from './list'
 import { MESSAGE_PAGE, toMessage, type MessageRow } from './messages'
 import type { ChatHeader, ChatListItem, ChatPage, DirectoryEntry } from './types'
 
@@ -13,27 +13,16 @@ import type { ChatHeader, ChatListItem, ChatPage, DirectoryEntry } from './types
 // (supabase/migrations/20261018120000_chats.sql). Nothing here is cached across requests:
 // messages, unread numbers and membership are always live.
 
-// A1: the first 50 (the list searches them on the phone).
-const CHAT_LIST_LIMIT = 50
-
-// Unread chats first, then newest activity, in one call. cache(): the chats layout (desktop pane)
-// and the A1 page share it within a request.
-export const listChats = cache(async (slug: string): Promise<ChatListItem[]> => {
+// A1, the first page: unread chats first, then newest activity, in one call (chat_list_page; the
+// next pages and the search load on the phone). cache(): the chats layout (desktop pane) and the A1
+// page share it within a request.
+export const listChats = cache(async (slug: string): Promise<{ communityId: string; chats: ChatListItem[] }> => {
   const community = await getCommunity(slug)
-  if (!community) return []
+  if (!community) return { communityId: '', chats: [] }
   const supabase = await createClient()
-  const { data, error } = await supabase.rpc('chat_list', { p_community: community.id, p_limit: CHAT_LIST_LIMIT })
+  const { data, error } = await supabase.rpc('chat_list_page', { p_community: community.id, p_limit: CHAT_LIST_PAGE })
   if (error) throw error
-  return data.map((row) => ({
-    id: row.chat_id,
-    kind: row.kind === 'group' ? 'group' : 'dm',
-    name: row.name,
-    icon: row.other_icon ? profilePhotoUrl(row.other_icon) : null,
-    colorSeed: row.kind !== 'group' && row.other_user_id ? row.other_user_id : row.chat_id,
-    lastMessage: row.preview,
-    lastMessageAt: row.last_message_at,
-    unread: Number(row.unread),
-  }))
+  return { communityId: community.id, chats: data.map(toChatListItem) }
 })
 
 // A4 header (and the chat's sub-pages: notes, leave, calendar), or null when the viewer is not in
