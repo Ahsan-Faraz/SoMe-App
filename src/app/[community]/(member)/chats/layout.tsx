@@ -23,11 +23,11 @@ async function DesktopChats({ params }: { params: LayoutProps<'/[community]/chat
   // Applicants have no chat list; they can only open their chat with the admin (see the chat page).
   if (viewer.role === 'pending') return null
 
-  const [chats, adminGroups] = await Promise.all([listChats(community), listMyAdminGroups(community)])
+  const [list, adminGroups] = await Promise.all([listChats(community), listMyAdminGroups(community)])
 
   return (
     <aside className="hidden h-full min-h-0 flex-col border-r border-line split:flex">
-      <ChatIndex community={community} viewer={viewer} chats={chats} now={Date.now()} groupAdmin={adminGroups.length > 0} pane />
+      <ChatIndex community={community} viewer={viewer} communityId={list.communityId} chats={list.chats} now={Date.now()} groupAdmin={adminGroups.length > 0} pane />
     </aside>
   )
 }

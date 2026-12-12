@@ -1745,6 +1745,24 @@ export type Database = {
           unread: number
         }[]
       }
+      chat_list_page: {
+        Args: {
+          p_community: string
+          p_limit?: number
+          p_offset?: number
+          p_query?: string
+        }
+        Returns: {
+          chat_id: string
+          kind: string
+          last_message_at: string
+          name: string
+          other_icon: string
+          other_user_id: string
+          preview: string
+          unread: number
+        }[]
+      }
       create_album: {
         Args: { p_community: string; p_name: string }
         Returns: string
@@ -2277,6 +2295,30 @@ export type Database = {
           p_limit?: number
         }
         Returns: {
+          ages: number[]
+          answers: Json
+          country_id: string
+          district_id: string
+          looking_for: string[]
+          photo_taken_in_app: boolean
+          photo_thumb: string
+          place: string
+          score: number
+          stars: number
+          status_id: string
+          user_id: string
+          username: string
+        }[]
+      }
+      search_profiles_active: {
+        Args: {
+          p_after_active?: string
+          p_after_user?: string
+          p_community: string
+          p_limit?: number
+        }
+        Returns: {
+          active_at: string
           ages: number[]
           answers: Json
           country_id: string

@@ -21,6 +21,7 @@ export function ProfileView({
   schema,
   section,
   linkBase = `/${community}/profiles`,
+  here,
   admin,
 }: {
   community: string
@@ -30,6 +31,8 @@ export function ProfileView({
   section: string | null
   // Where linked profiles open: the normal profile, or the same admin view (A21/A22) for that person.
   linkBase?: string
+  // This page's address with its back link: where Back on a linked profile returns to.
+  here: string
   // A21/A22: the scope's application and member data, under the usual profile.
   admin?: ReactNode
 }) {
@@ -55,9 +58,9 @@ export function ProfileView({
   )
   // Basic fields that are not form inputs on your own profile; on someone else's, all of them.
   const nodes: BuiltinNodes = {
-    photo: <ProfileImage photo={profile.photo} owner={owner} eager={imageFirst} />,
+    photo: <ProfileImage photo={profile.photo} owner={owner} eager={imageFirst} required={schema.requiredBuiltins.includes('photo')} />,
     score: <Fact label={t.profiles.score} value={String(profile.score)} />,
-    links: <LinkedProfiles community={community} userId={profile.id} own={profile.own} canEdit={profile.state === 'approved'} linked={profile.linked} linkBase={linkBase} />,
+    links: <LinkedProfiles community={community} userId={profile.id} own={profile.own} canEdit={profile.state === 'approved'} linked={profile.linked} linkBase={linkBase} here={here} />,
     ...(owner
       ? {}
       : {

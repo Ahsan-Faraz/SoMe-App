@@ -11,7 +11,7 @@ import type { Profile } from './types'
 // which has the last word when applying.
 export function missingRequired(
   schema: Pick<ProfileSchema, 'layout' | 'fields' | 'builtins' | 'requiredBuiltins' | 'substatuses' | 'statuses'>,
-  profile: Pick<Profile, 'statusId' | 'values' | 'photoValues' | 'photo' | 'countryId' | 'districtId' | 'people'>,
+  profile: Pick<Profile, 'statusId' | 'values' | 'photoValues' | 'photo' | 'lookingForIds' | 'countryId' | 'districtId' | 'people'>,
 ): string[] {
   const status = schema.statuses.find((item) => item.id === profile.statusId)
   if (!status) return [t.profiles.status]
@@ -35,6 +35,7 @@ export function missingRequired(
   return [
     ...fields,
     ...(required('photo') && !profile.photo ? [t.profiles.photo] : []),
+    ...(required('lookingFor') && profile.lookingForIds.length === 0 ? [t.profiles.lookingFor] : []),
     ...ages,
     ...(required('country') && !profile.countryId ? [t.profiles.country] : []),
     ...(required('district') && !profile.districtId ? [t.profiles.district] : []),

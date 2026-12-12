@@ -13,7 +13,7 @@ import { ProfileActions } from '@/features/profiles/components/ProfileActions'
 import { ProfileView } from '@/features/profiles/components/ProfileView'
 import { t } from '@/lib/i18n'
 import { getProfile } from '@/features/profiles/queries'
-import { backFrom } from '@/lib/back'
+import { backFrom, withBack } from '@/lib/back'
 import { RouteSkeleton } from '../../../loading'
 
 export default function ProfilePage(props: PageProps<'/[community]/profiles/[userId]'>) {
@@ -46,6 +46,9 @@ async function ProfileContent({ params, searchParams }: PageProps<'/[community]/
   const backHref = backFrom(query.back, community, viewer.role === 'pending' ? `/${community}/pending` : `/${community}/profiles`)
 
   const self = `/${community}/profiles/${profile.id}`
+  // Opened with a back link (a chat, another profile): keep it, so Back from a linked profile and then
+  // Back again still lead where you started.
+  const here = backHref === `/${community}/profiles` ? self : withBack(self, backHref)
 
   return (
     <Screen
@@ -70,7 +73,7 @@ async function ProfileContent({ params, searchParams }: PageProps<'/[community]/
       }
       footer={<ProfileActions community={community} profile={profile} isAdmin={viewer.role === 'admin' || adminGroups.length > 0} />}
     >
-      <ProfileView community={community} communityId={info.id} profile={profile} schema={schema} section={section} />
+      <ProfileView community={community} communityId={info.id} profile={profile} schema={schema} section={section} here={here} />
     </Screen>
   )
 }

@@ -57,7 +57,7 @@ export async function searchProfiles(slug: string): Promise<ProfileSearch | null
 
   const supabase = await createClient()
   const [cards, filter, schema] = await Promise.all([
-    supabase.rpc('search_profiles', { p_community: community.id, p_limit: CARDS_PAGE }),
+    supabase.rpc('search_profiles_active', { p_community: community.id, p_limit: CARDS_PAGE }),
     supabase.rpc('search_filter', { p_community: community.id }),
     getProfileSchema(community.id),
   ])

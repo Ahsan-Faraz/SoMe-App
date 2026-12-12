@@ -13,6 +13,7 @@ import { createClient } from '@/lib/supabase/browser'
 import type { Builtins, Choice, FieldDef } from '@/features/fields/types'
 import { emptyFilter, toSaved, type FieldFilter, type FilterSection as Section, type ProfileFilter } from '../filter'
 import { MAX_SCORE, MAX_STARS } from '../options'
+import { sectionHeadline } from '../styles'
 
 // The largest number a number field filter takes (digits only, no limit when empty).
 const FIELD_NUMBER_MAX = 999_999_999
@@ -147,8 +148,9 @@ export function ProfileFilterForm({
             return section.label === null ? (
               <Fragment key={section.id}>{inputs}</Fragment>
             ) : (
-              <section key={section.id} className="grid gap-6 border-t border-line pt-5">
-                <h2 className="text-[13px] font-bold tracking-wide text-muted uppercase">{section.label}</h2>
+              // A section headline per person, like on the profile (client feedback 261212: stand out more).
+              <section key={section.id} className="mt-4 grid gap-6">
+                <h2 className={sectionHeadline}>{section.label}</h2>
                 {inputs}
               </section>
             )

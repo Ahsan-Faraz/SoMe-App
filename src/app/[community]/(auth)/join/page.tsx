@@ -6,6 +6,7 @@ import { buttonClass } from '@/components/ui/Button'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
 import { AuthShell } from '@/features/auth/components/AuthAside'
 import { JoinForm } from '@/features/auth/components/JoinForm'
+import { LegalLinks } from '@/features/auth/components/LegalLinks'
 import { LogoutButton } from '@/features/auth/components/LogoutButton'
 import { getViewer } from '@/features/auth/queries'
 import { getCommunity } from '@/features/communities/queries'
@@ -74,6 +75,7 @@ function JoinFrame({ slug, community, children }: { slug: string; community: Com
       <ScreenHeader title={t.join.title} backHref={`/${slug}`} right={<ThemeToggle className="inline-flex size-11 items-center justify-center rounded-full text-ink hover:bg-hover" />} />
       <AuthShell community={community} src={community.heroSrc} alt={community.heroUploaded ? '' : t.start.heroAlt(community.name)} title={t.join.heading}>
         {children}
+        <LegalLinks community={community} />
       </AuthShell>
     </div>
   )

@@ -26,12 +26,12 @@ async function ChatsContent({ params }: PageProps<'/[community]/chats'>) {
   if (viewer.role === 'pending') redirect(`/${community}/pending`)
 
   const now = Date.now()
-  const [chats, adminGroups] = await Promise.all([listChats(community), listMyAdminGroups(community)])
+  const [list, adminGroups] = await Promise.all([listChats(community), listMyAdminGroups(community)])
 
   return (
     <>
       <div className="flex h-app flex-col bg-canvas split:hidden">
-        <ChatIndex community={community} viewer={viewer} chats={chats} now={now} groupAdmin={adminGroups.length > 0} />
+        <ChatIndex community={community} viewer={viewer} communityId={list.communityId} chats={list.chats} now={now} groupAdmin={adminGroups.length > 0} />
         <BottomNav community={community} active="chats" />
       </div>
       <div className="hidden h-full flex-col items-center justify-center gap-3 bg-sunken px-6 text-center split:flex">

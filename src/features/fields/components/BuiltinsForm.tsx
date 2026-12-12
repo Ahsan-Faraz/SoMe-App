@@ -7,9 +7,9 @@ import { BUILTINS, REQUIRABLE_BUILTINS, type Builtin, type Builtins, type Requir
 
 const requirable = (key: Builtin): key is RequirableBuiltin => (REQUIRABLE_BUILTINS as readonly Builtin[]).includes(key)
 
-// The basic fields this community's profiles show, and (client feedback 261208) which of Profile
-// image, Age, Country and District must be filled before applying. Each switch saves at once and
-// moves first; it goes back on its own if the save fails.
+// The basic fields this community's profiles show, and (client feedback 261208, 261212) which of
+// Profile image, Looking for, Age, Country and District must be filled before applying. Each switch
+// saves at once and moves first; it goes back on its own if the save fails.
 export function BuiltinsForm({ community, builtins, required }: { community: string; builtins: Builtins; required: RequirableBuiltin[] }) {
   const [shown, setShown] = useOptimistic(builtins)
   const [must, setMust] = useOptimistic(required)

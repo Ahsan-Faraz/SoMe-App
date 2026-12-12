@@ -3,6 +3,7 @@ import type { ProfileLayout, Slot } from '@/features/fields/schema'
 import type { FieldDef, LayoutBuiltin } from '@/features/fields/types'
 import { t } from '@/lib/i18n'
 import { displayValue, valueKey, type FieldValue } from '../fields'
+import { sectionHeadline } from '../styles'
 import type { ProfilePhoto } from '../types'
 import { FullPhoto } from './FullPhoto'
 
@@ -43,8 +44,8 @@ export function ProfileAnswers({
       {top}
       <div className="grid gap-5">{layout.main.map((slot) => render(slot, ''))}</div>
       {layout.sections.map(({ person, slots }) => (
-        <section key={person.key} aria-label={person.label} className="mt-6 grid gap-5">
-          {layout.sections.length > 1 ? <h2 className="border-b border-line pb-1 text-[17px] font-bold">{person.label}</h2> : null}
+        <section key={person.key} aria-label={person.label} className="mt-10 grid gap-5">
+          {layout.sections.length > 1 ? <h2 className={sectionHeadline}>{person.label}</h2> : null}
           {slots.map((slot) => render(slot, person.key))}
         </section>
       ))}

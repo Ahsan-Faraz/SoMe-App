@@ -14,6 +14,7 @@ const iconButton =
 export function ChatIndex({
   community,
   viewer,
+  communityId,
   chats,
   now,
   groupAdmin,
@@ -21,6 +22,7 @@ export function ChatIndex({
 }: {
   community: string
   viewer: Viewer
+  communityId: string
   chats: ChatListItem[]
   now: number
   groupAdmin: boolean // admin of at least one group: the shield, for "Group applications" (client feedback 261208)
@@ -52,7 +54,7 @@ export function ChatIndex({
         }
       />
       <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <ChatList community={community} chats={chats} now={now} />
+        <ChatList community={community} communityId={communityId} chats={chats} now={now} />
       </div>
     </>
   )

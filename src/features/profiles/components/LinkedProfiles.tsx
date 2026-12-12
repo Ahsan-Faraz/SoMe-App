@@ -8,6 +8,8 @@ import type { LinkedProfile } from '../types'
 // A link is confirmed once the other person links back to you. On your own profile an unconfirmed
 // link is dimmed; everyone else only ever gets confirmed links (the database leaves the rest out).
 // canEdit: approved members only (applicants can't link yet).
+// here: this profile's own address (with its own back link), so Back on a linked profile returns to
+// this profile, not to the Profiles tab (client feedback 261212).
 export function LinkedProfiles({
   community,
   userId,
@@ -15,6 +17,7 @@ export function LinkedProfiles({
   canEdit,
   linked,
   linkBase,
+  here,
 }: {
   community: string
   userId: string
@@ -22,17 +25,18 @@ export function LinkedProfiles({
   canEdit: boolean
   linked: LinkedProfile[]
   linkBase: string
+  here: string
 }) {
   if ((!own || !canEdit) && linked.length === 0) return null
 
   return (
     <section className="mt-5">
-      <h2 className="text-[14px] font-semibold text-ink">{t.profiles.linked}</h2>
+      <h2 className="text-[14px] font-semibold text-ink">{own ? t.profiles.linkedOwn : t.profiles.linked}</h2>
       {linked.length === 0 ? <p className="mt-1 text-[15px] text-muted">{t.profiles.linkedNone}</p> : null}
       <ul className="mt-2 grid gap-1">
         {linked.map((item) => (
           <li key={item.id}>
-            <Link href={`${linkBase}/${item.id}`} className={`flex items-center gap-3 rounded-xl px-1 py-1.5 hover:bg-hover ${item.confirmed ? '' : 'opacity-50'}`}>
+            <Link href={`${linkBase}/${item.id}?back=${encodeURIComponent(here)}`} className={`flex items-center gap-3 rounded-xl px-1 py-1.5 hover:bg-hover ${item.confirmed ? '' : 'opacity-50'}`}>
               <Avatar name={item.username} seed={item.id} size="sm" src={item.icon} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[16px]">
