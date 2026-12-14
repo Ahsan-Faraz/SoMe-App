@@ -33,8 +33,10 @@ export function AssignGroups({ community, userId, settings, groups }: { communit
     })
   }
 
+  // grid-cols-1 is minmax(0, 1fr): a long group name is cut with "…" instead of making the screen wider
+  // than the phone (client feedback 261212).
   return (
-    <div className="mx-auto grid max-w-2xl gap-8 px-4 pt-6 pb-10 sm:px-8">
+    <div className="mx-auto grid max-w-2xl grid-cols-1 gap-8 px-4 pt-6 pb-10 sm:px-8">
       {error ? (
         <p role="alert" className="-mb-4 text-[15px] text-danger">
           {error}

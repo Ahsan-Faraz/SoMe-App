@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { type FormEvent, useEffect, useRef, useState, useTransition } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
+import { useDraft, writeDraft } from '@/lib/drafts'
 import { t } from '@/lib/i18n'
 import { FIELD_TEXT_MAX, STARS_MAX } from '@/lib/limits'
 import { createClient } from '@/lib/supabase/browser'
@@ -19,6 +20,13 @@ export function PrivateNotes({ communityId, subjectId, note }: { communityId: st
   const [stored, setStored] = useState({ text: note.body, score: note.stars })
   const dirty = text !== stored.text || score !== stored.score
   const [error, setError] = useState('')
+  // The text not saved yet survives leaving the app (client feedback 261212), while the saved note is
+  // the one it started from. Dropped at logout (lib/drafts.ts).
+  const draftKey = `note:${communityId}:${subjectId}`
+  useDraft(draftKey, { base: stored.text, text }, {
+    empty: text === stored.text,
+    restore: (kept) => (kept.base === stored.text ? setText(kept.text) : writeDraft(draftKey, null)),
+  })
   const [pending, startTransition] = useTransition()
   const router = useRouter()
   const shown = useRef(false)

@@ -11,6 +11,7 @@ import type { Choice } from '@/features/fields/types'
 import type { MainPhoto } from '@/features/profiles/types'
 import { formatDay } from '@/lib/format'
 import { useGoBack } from '@/lib/history'
+import { useDraft, writeDraft } from '@/lib/drafts'
 import { t } from '@/lib/i18n'
 import { imageDataUrl, type ResizedImage } from '@/lib/image'
 import { photoLabel, photoLabelClass } from '@/lib/photo-label'
@@ -64,6 +65,18 @@ export function AdEditor({
   )
   const [picked, setPicked] = useState<Picked | null>(null)
   const [error, setError] = useState('')
+  // Your headline and text not saved yet survive leaving the app (client feedback 261212), while the
+  // saved ad is the one they started from.
+  const draftKey = `${viewerId}:ad:${ad?.id ?? 'new'}:${community}`
+  const base = JSON.stringify([ad?.headline ?? '', ad?.body ?? ''])
+  useDraft(own ? draftKey : null, { base, headline, body }, {
+    empty: JSON.stringify([headline, body]) === base,
+    restore: (kept) => {
+      if (kept.base !== base) return writeDraft(draftKey, null)
+      setHeadline(kept.headline)
+      setBody(kept.body)
+    },
+  })
   const [pending, startTransition] = useTransition()
   const names = Object.fromEntries([...statuses, ...districts].map((choice) => [choice.id, choice.label]))
   const back = ad?.own ? `/${community}/profiles/${viewerId}/ads` : `/${community}/ads`
@@ -110,6 +123,7 @@ export function AdEditor({
           }
           const result = await saveAdAction(community, ad?.id ?? null, { lookingFor, headline, body, districtId: district || null, place }, photo)
           if ('error' in result) return setError(result.error)
+          writeDraft(draftKey, null)
           // The image is saved now: a retry must not upload it again.
           setPicked(null)
           goBack(back)

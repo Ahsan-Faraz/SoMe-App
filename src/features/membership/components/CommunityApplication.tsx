@@ -8,6 +8,7 @@ import { buttonClass } from '@/components/ui/Button'
 import { GrowingTextarea } from '@/components/ui/GrowingTextarea'
 import { bottomBar, scrollArea } from '@/components/ui/Screen'
 import { formatStamp } from '@/lib/format'
+import { useDraft, writeDraft } from '@/lib/drafts'
 import { t } from '@/lib/i18n'
 import type { UploadedPhoto } from '@/features/profiles/photo'
 import { saveApplicationAction, type ApplicationPatch } from '../actions'
@@ -71,6 +72,19 @@ export function CommunityApplication({
     idImage: Boolean(idImage?.file) || (!idImage && Boolean(saved?.idImage)),
   }
   const dirty = changed.message || changed.names || changed.image || changed.idImage
+
+  // The texts not saved yet survive leaving the app (client feedback 261212). Kept with the saved
+  // application they started from: after a newer save they no longer apply and are dropped.
+  const draftKey = `${applicantId}:application:${community}`
+  const base = JSON.stringify([saved?.message ?? '', savedNames])
+  useDraft(draftKey, { base, message, names }, {
+    empty: !changed.message && !changed.names,
+    restore: (kept) => {
+      if (kept.base !== base) return writeDraft(draftKey, null)
+      setMessage(kept.message)
+      setNames(Array.from({ length: REAL_NAMES }, (_, i) => kept.names[i] ?? ''))
+    },
+  })
   // Every part the community asks for is there: "Create your profile" opens.
   const complete =
     (!requires.text || text(message) !== '') &&

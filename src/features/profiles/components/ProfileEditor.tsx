@@ -9,6 +9,7 @@ import { profileLayout, type Person, type Slot } from '@/features/fields/schema'
 import type { ProfileSchema, RequirableBuiltin } from '@/features/fields/types'
 import { todayKey } from '@/lib/format'
 import { useGoBack } from '@/lib/history'
+import { useDraft, writeDraft } from '@/lib/drafts'
 import { t } from '@/lib/i18n'
 import { PLACE_MAX } from '@/lib/limits'
 import { saveApplyingProfileAction, saveProfileAction, setStatusAction, setVisibleAction, type ProfileInput } from '../actions'
@@ -213,6 +214,17 @@ function EditForm({
   }))
   const [draft, setDraft] = useState<Draft>(start)
   const [saved, setSaved] = useState<Draft>(start) // what the server has: tells unsaved changes
+  // Unsaved changes survive leaving the app (client feedback 261212). Kept with the profile they were
+  // made on: after a newer save (another device, an admin) they no longer apply and are dropped.
+  const draftKey = `${owner.userId}:profile:${owner.slug}`
+  const base = JSON.stringify(start)
+  useDraft(draftKey, { base, draft }, {
+    empty: JSON.stringify(draft) === JSON.stringify(saved),
+    restore: (kept) => {
+      if (kept.base === base) setDraft(kept.draft)
+      else writeDraft(draftKey, null)
+    },
+  })
   const [pending, startTransition] = useTransition()
   const router = useRouter()
 
@@ -256,14 +268,22 @@ function EditForm({
       if (!applying) {
         const result = await saveProfileAction(owner.slug, input)
         setMessage(result?.error ?? t.profiles.saved)
-        if (!result) setSaved(sent)
+        if (!result) {
+          setSaved(sent)
+          writeDraft(draftKey, null)
+        }
         return
       }
       // While applying, saving also sends the application once everything is there, and goes back to
       // the application screen when the profile is complete (client feedback 261204).
       const result = await saveApplyingProfileAction(owner.slug, input)
-      if ('error' in result) setMessage(result.error)
-      else if (result.profileComplete) goBack(`/${owner.slug}/pending`)
+      if ('error' in result) {
+        setMessage(result.error)
+        return
+      }
+      setSaved(sent)
+      writeDraft(draftKey, null)
+      if (result.profileComplete) goBack(`/${owner.slug}/pending`)
       else setMessage(t.profiles.savedFillRequired)
     })
   }

@@ -6,6 +6,7 @@ import { buttonClass } from '@/components/ui/Button'
 import { GrowingTextarea } from '@/components/ui/GrowingTextarea'
 import { bottomBar, scrollArea } from '@/components/ui/Screen'
 import { formatStamp } from '@/lib/format'
+import { useDraft, writeDraft } from '@/lib/drafts'
 import { t } from '@/lib/i18n'
 import { blobDataUrl, resizeImage } from '@/lib/image'
 import { IMAGE_FULL_PX } from '@/lib/limits'
@@ -53,6 +54,16 @@ export function ApplicationForm({
   }
   const marked = (part: keyof typeof empty) => checked && empty[part]
 
+  // The texts survive leaving the app until the application is sent (client feedback 261212).
+  const draftKey = `${applicantId}:group-application:${scope.id}`
+  useDraft(draftKey, { message, names }, {
+    empty: applied || (!message.trim() && names.every((name) => !name.trim())),
+    restore: (kept) => {
+      setMessage(kept.message)
+      setNames(Array.from({ length: REAL_NAMES }, (_, i) => kept.names[i] ?? ''))
+    },
+  })
+
   async function pick(file: Blob) {
     const resized = await resizeImage(file, IMAGE_FULL_PX)
     setImage({ src: await blobDataUrl(resized.blob), verified: false, date: formatStamp(Date.now()), file: resized })
@@ -89,6 +100,7 @@ export function ApplicationForm({
       }
       const result = await applyToGroupAction(community, scope.id, { photo, idPhoto: null, message, realNames: names })
       if (result) setError(result.error)
+      else writeDraft(draftKey, null)
     })
   }
 

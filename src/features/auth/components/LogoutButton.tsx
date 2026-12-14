@@ -2,6 +2,7 @@
 
 import { useTransition } from 'react'
 import { Icon } from '@/components/ui/Icon'
+import { clearDrafts } from '@/lib/drafts'
 import { t } from '@/lib/i18n'
 import { signOutAction } from '../actions'
 
@@ -15,6 +16,8 @@ export function LogoutButton({ community, className, withLabel = false, to }: { 
       onClick={() =>
         startTransition(async () => {
           await signOutAction()
+          // Unsent texts stay with the login, not the device (lib/drafts.ts).
+          clearDrafts()
           // A full page load: the pages kept alive in the browser (yours) are dropped.
           window.location.replace(to ?? `/${community}`)
         })

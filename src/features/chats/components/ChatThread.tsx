@@ -10,6 +10,7 @@ import { Icon } from '@/components/ui/Icon'
 import { scrollArea } from '@/components/ui/Screen'
 import type { PickedPhoto } from '@/features/albums/types'
 import type { UploadedPhoto } from '@/features/profiles/photo'
+import { useDraft } from '@/lib/drafts'
 import { formatPostTime } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { MESSAGE_MAX } from '@/lib/limits'
@@ -95,6 +96,13 @@ export function ChatThread({
   const [selected, setSelected] = useState<ChatMessage | null>(null)
   const [replying, setReplying] = useState<ChatMessage | null>(null)
   const [editing, setEditing] = useState<ChatMessage | null>(null)
+  // The unsent message survives leaving the app (client feedback 261212); not while an old post is
+  // being edited (its text is in the box then).
+  useDraft(`${viewerId}:chat:${chatId ?? `dm-${dmUserId}`}`, draft, {
+    empty: !draft.trim(),
+    paused: editing !== null,
+    restore: (kept) => setDraft((current) => current || kept),
+  })
   const [picture, setPicture] = useState(false)
   const [viewing, setViewing] = useState<{ src: string; verified: boolean; date: string | null } | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
