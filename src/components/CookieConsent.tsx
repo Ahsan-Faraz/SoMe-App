@@ -10,6 +10,9 @@ import { t } from '@/lib/i18n'
 
 const KEY = 'some:cookie-consent'
 const EVENT = 'some-cookie-consent'
+// The main domain's own pages (src/app/*, reserved as community names): no community, so no app
+// privacy page to link to (it was a 404, e.g. /login/privacy).
+const SITE_PAGES = new Set(['', 'login', 'join', 'communities', 'platform', 'auth'])
 
 export type CookieChoice = 'necessary' | 'all'
 
@@ -38,7 +41,8 @@ export function CookieConsent() {
 
   useEffect(() => {
     // The root layout has no route params: the community is the first part of the path.
-    setCommunity(location.pathname.split('/')[1] ?? '')
+    const first = location.pathname.split('/')[1] ?? ''
+    setCommunity(SITE_PAGES.has(first) ? '' : first)
     const read = () => setOpen(cookieChoice() === null)
     read()
     window.addEventListener(EVENT, read)
