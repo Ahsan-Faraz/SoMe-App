@@ -7,12 +7,13 @@ import type { SocialRow } from '../queries'
 // Your likes list or your visitors list (client feedback 261214), newest first: icon, username, date
 // and time, how you two like each other, and ">" to their profile (Back returns here).
 // Likes list: "Match!" where you liked them back. Visitors: "Match!", "Liked me", "I liked" or nothing.
-export function SocialList({ community, rows, self, texts, empty }: { community: string; rows: SocialRow[]; self: string; texts: LikeTexts; empty: string }) {
+export function SocialList({ community, rows, self, texts, empty, matchOnly = false }: { community: string; rows: SocialRow[]; self: string; texts: LikeTexts; empty: string; matchOnly?: boolean }) {
   if (rows.length === 0) return <p className="px-6 py-10 text-center text-muted">{empty}</p>
   return (
     <ul className="grid">
       {rows.map((row) => {
-        const status = row.iLike && row.likesMe ? texts.matchList : row.likesMe ? texts.likedMe : row.iLike ? texts.iLiked : ''
+        const match = row.iLike && row.likesMe
+        const status = match ? texts.matchList : matchOnly ? '' : row.likesMe ? texts.likedMe : row.iLike ? texts.iLiked : ''
         return (
           <li key={row.id}>
             <Link

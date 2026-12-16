@@ -35,7 +35,7 @@ async function LikesContent({ params }: PageProps<'/[community]/profiles/likes'>
       <MarkSeen communityId={info.id} kind="likes" />
       <main className="mx-auto w-full max-w-2xl pb-12">
         <h2 className="px-4 pt-5 pb-2 text-center text-[18px] font-bold">{schema.likeTexts.likedMe}</h2>
-        <SocialList community={community} rows={rows} self={self} texts={schema.likeTexts} empty={t.likes.noLikes} />
+        <SocialList community={community} rows={rows} self={self} texts={schema.likeTexts} empty={t.likes.noLikes} matchOnly />
       </main>
     </div>
   )
