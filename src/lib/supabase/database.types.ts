@@ -622,6 +622,7 @@ export type Database = {
           hero_path: string | null
           id: string
           keep_application_images: boolean
+          like_texts: NonNullable<Json>
           listed: boolean
           name: string
           privacy_version: string
@@ -665,6 +666,7 @@ export type Database = {
           hero_path?: string | null
           id?: string
           keep_application_images?: boolean
+          like_texts?: NonNullable<Json>
           listed?: boolean
           name: string
           privacy_version?: string
@@ -707,6 +709,7 @@ export type Database = {
           hero_path?: string | null
           id?: string
           keep_application_images?: boolean
+          like_texts?: NonNullable<Json>
           listed?: boolean
           name?: string
           privacy_version?: string
@@ -1344,6 +1347,43 @@ export type Database = {
           },
         ]
       }
+      profile_likes: {
+        Row: {
+          community_id: string
+          created_at: string
+          liked_user_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          community_id: string
+          created_at?: string
+          liked_user_id: string
+          user_id: string
+        }
+        Update: {
+          community_id?: string
+          created_at?: string
+          liked_user_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profile_likes_community_id_liked_user_id_fkey"
+            columns: ["community_id", "liked_user_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["community_id", "user_id"]
+          },
+          {
+            foreignKeyName: "profile_likes_community_id_user_id_fkey"
+            columns: ["community_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["community_id", "user_id"]
+          },
+        ]
+      }
       profile_links: {
         Row: {
           comment: string | null
@@ -1547,6 +1587,43 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "community_options"
             referencedColumns: ["community_id", "id"]
+          },
+        ]
+      }
+      profile_views: {
+        Row: {
+          community_id: string
+          viewed_at: string
+          viewed_id: string
+          viewer_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          community_id: string
+          viewed_at?: string
+          viewed_id: string
+          viewer_id: string
+        }
+        Update: {
+          community_id?: string
+          viewed_at?: string
+          viewed_id?: string
+          viewer_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profile_views_community_id_viewed_id_fkey"
+            columns: ["community_id", "viewed_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["community_id", "user_id"]
+          },
+          {
+            foreignKeyName: "profile_views_community_id_viewer_id_fkey"
+            columns: ["community_id", "viewer_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["community_id", "user_id"]
           },
         ]
       }
@@ -1969,6 +2046,10 @@ export type Database = {
         Args: { p_chat: string; p_community: string; p_seq: number }
         Returns: undefined
       }
+      mark_social_seen: {
+        Args: { p_community: string; p_kind: string }
+        Returns: undefined
+      }
       member_ads: {
         Args: { p_community: string; p_user: string }
         Returns: {
@@ -2041,6 +2122,29 @@ export type Database = {
           username: string
         }[]
       }
+      my_likes: {
+        Args: { p_community: string }
+        Returns: {
+          icon: string
+          is_new: boolean
+          liked_at: string
+          match: boolean
+          user_id: string
+          username: string
+        }[]
+      }
+      my_visitors: {
+        Args: { p_community: string }
+        Returns: {
+          i_like: boolean
+          icon: string
+          is_new: boolean
+          likes_me: boolean
+          user_id: string
+          username: string
+          viewed_at: string
+        }[]
+      }
       open_album: {
         Args: { p_album: string; p_community: string; p_password: string }
         Returns: string
@@ -2073,6 +2177,10 @@ export type Database = {
             }[]
           }
       profile: { Args: { p_community: string; p_user: string }; Returns: Json }
+      profile_social: {
+        Args: { p_community: string; p_user: string }
+        Returns: Json
+      }
       rate_limit_refund: {
         Args: { p_bucket: string; p_keys: string[] }
         Returns: undefined
@@ -2093,6 +2201,10 @@ export type Database = {
           user_id: string
           username: string
         }[]
+      }
+      record_profile_view: {
+        Args: { p_community: string; p_user: string }
+        Returns: undefined
       }
       remove_album_photo: {
         Args: { p_community: string; p_photo: string }
@@ -2229,6 +2341,10 @@ export type Database = {
           p_record: Json
           p_user: string
         }
+        Returns: undefined
+      }
+      save_like_texts: {
+        Args: { p_community: string; p_texts: Json }
         Returns: undefined
       }
       save_profile: {
@@ -2383,6 +2499,10 @@ export type Database = {
       set_group_rights: {
         Args: { p_community: string; p_on: boolean; p_user: string }
         Returns: undefined
+      }
+      set_like: {
+        Args: { p_community: string; p_like: boolean; p_user: string }
+        Returns: Json
       }
       set_member_status: {
         Args: { p_community: string; p_status: string; p_user: string }

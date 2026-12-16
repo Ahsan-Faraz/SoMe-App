@@ -12,8 +12,10 @@ import { createClient } from '@/lib/supabase/browser'
 import { toAnswers, type AnswerRows, type ProfileSearch } from '../cards'
 import { filterCount } from '../filter'
 import { MAX_STARS } from '../options'
+import { toProfilePhoto, type PhotoRow } from '../photo'
 import { useCardPages } from '../useCardPages'
 import { ProfileActions } from './ProfileActions'
+import { InfoRow } from './InfoRow'
 import { Fact, ProfileAnswers } from './ProfileAnswers'
 import { ProfileImage } from './ProfileImage'
 
@@ -22,8 +24,9 @@ const SWIPE_PX = 60
 const LOAD_AHEAD = 3
 const headerButton = 'relative inline-flex size-11 items-center justify-center rounded-full text-ink hover:bg-hover'
 
-type Answers = ReturnType<typeof toAnswers>
-const noAnswers: Answers = { values: {}, photoValues: {} }
+// The main picture's date and time come with the answers: the cards carry none (client feedback 261214).
+type Answers = ReturnType<typeof toAnswers> & { photoDate: string }
+const noAnswers: Answers = { values: {}, photoValues: {}, photoDate: '' }
 
 // A27 Browse profiles: one profile at a time through the saved filter (rated ones too), the same
 // list as A5. Star a profile to rate it and move on; arrows (or swipe / ←→ keys) move without rating.
@@ -55,6 +58,9 @@ export function BrowseProfiles({
   const [rated, setRated] = useState<Record<string, number>>({})
   const [answers, setAnswers] = useState<Record<string, Answers>>({})
   const requested = useRef(new Set<string>())
+  // Profiles counted as viewed here: only after a scroll down, so skipping past one is not a view
+  // (client feedback 261214).
+  const viewed = useRef(new Set<string>())
   const [index, setIndex] = useState(0)
   const touch = useRef<{ x: number; y: number } | null>(null)
   const self = `/${community}/profiles/swipe`
@@ -87,7 +93,9 @@ export function BrowseProfiles({
         .then(({ data, error }) => {
           if (error) return void requested.current.delete(id)
           // Null when the profile can't be seen any more (hidden or blocked since the list loaded).
-          setAnswers((loaded) => ({ ...loaded, [id]: data ? toAnswers(data as unknown as AnswerRows, kinds, retired) : noAnswers }))
+          const rows = data as unknown as (AnswerRows & { photo: PhotoRow | null }) | null
+          const photoDate = rows?.photo ? toProfilePhoto(rows.photo).date : ''
+          setAnswers((loaded) => ({ ...loaded, [id]: rows ? { ...toAnswers(rows, kinds, retired), photoDate } : noAnswers }))
         })
     }
   }, [kinds, retired, next?.id, profile?.id, search.communityId])
@@ -115,6 +123,12 @@ export function BrowseProfiles({
       .then(({ error }) => {
         if (error) setRated((current) => ({ ...current, [id]: before ?? 0 }))
       })
+  }
+
+  function countView(id: string, scrolled: number) {
+    if (scrolled <= 0 || viewed.current.has(id)) return
+    viewed.current.add(id)
+    void createClient().rpc('record_profile_view', { p_community: search.communityId, p_user: id }).then()
   }
 
   function onTouchEnd(event: TouchEvent) {
@@ -154,6 +168,7 @@ export function BrowseProfiles({
               touch.current = point ? { x: point.clientX, y: point.clientY } : null
             }}
             onTouchEnd={onTouchEnd}
+            onScroll={(event) => countView(profile.id, event.currentTarget.scrollTop)}
           >
             <div className="mx-auto w-full max-w-2xl px-5 pt-4 pb-8 sm:px-8">
               <div className="mb-4 flex items-center gap-2">
@@ -171,8 +186,12 @@ export function BrowseProfiles({
               </div>
               <ProfileAnswers
                 top={
-                  <div className="mb-6 rounded-2xl bg-sunken p-4">
-                    <Fact label={t.profiles.status} value={profile.status || '—'} />
+                  <div className="mb-5 rounded-2xl bg-sunken px-4 py-3">
+                    <InfoRow
+                      label={`${t.profiles.status}:`}
+                      value={profile.status || '—'}
+                      aside={builtins.score ? <InfoRow label={`${t.profiles.scoreShort}:`} value={profile.score} /> : null}
+                    />
                   </div>
                 }
                 layout={profileLayout({ layout, fields, builtins, substatuses }, status)}
@@ -180,7 +199,7 @@ export function BrowseProfiles({
                   // The full image sits next to its thumbnail: name.webp beside name_t.webp (private.insert_photo).
                   photo: (
                     <ProfileImage
-                      photo={profile.photo ? { ...profile.photo, id: profile.id, src: profile.photo.src.replace(/_t\.(webp|jpg)$/, '.$1'), thumb: profile.photo.src } : null}
+                      photo={profile.photo ? { ...profile.photo, date: answered.photoDate, id: profile.id, src: profile.photo.src.replace(/_t\.(webp|jpg)$/, '.$1'), thumb: profile.photo.src } : null}
                       owner={null}
                       eager
                     />
@@ -188,7 +207,6 @@ export function BrowseProfiles({
                   lookingFor: <Fact label={t.profiles.lookingFor} value={profile.lookingFor.join(', ') || '—'} />,
                   district: <Fact label={t.profiles.district} value={profile.district || '—'} />,
                   place: <Fact label={t.profiles.place} value={profile.place || '—'} />,
-                  score: <Fact label={t.profiles.score} value={String(profile.score)} />,
                 }}
                 // One age per person with a birth date, in the Status's order.
                 ages={Object.fromEntries(peopleOf(status, substatuses).map((person, index) => [person.key, profile.ages[index] ?? null]))}

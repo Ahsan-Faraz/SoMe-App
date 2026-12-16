@@ -35,7 +35,7 @@ async function AdsContent({ params }: PageProps<'/[community]/ads'>) {
       <main className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <ScreenHeader
           title={t.ads.title}
-          leading={<OwnProfileLink community={community} viewer={viewer} back={`/${community}/ads`} />}
+          leading={<OwnProfileLink community={community} communityId={search.communityId} viewer={viewer} back={`/${community}/ads`} />}
           right={
             <span className="flex">
               <ThemeToggle className="inline-flex size-11 items-center justify-center rounded-full text-ink hover:bg-hover rail:hidden" />

@@ -9,7 +9,7 @@ import { t } from '@/lib/i18n'
 import { CHOICES_MAX, FIELD_LABEL_MAX, LIST_LABEL_MAX } from '@/lib/limits'
 import { createClient } from '@/lib/supabase/server'
 import { fieldsTag } from './queries'
-import { BUILTINS, CHOICE_LISTS, FIELD_KINDS, LAYOUT_BUILTINS, REQUIRABLE_BUILTINS, type Builtins, type ChoiceList, type FieldKind, type LayoutItem, type RequirableBuiltin } from './types'
+import { BUILTINS, CHOICE_LISTS, FIELD_KINDS, LAYOUT_BUILTINS, LIKE_TEXT_KEYS, LIKE_TEXT_MAX, REQUIRABLE_BUILTINS, type Builtins, type LikeTexts, type ChoiceList, type FieldKind, type LayoutItem, type RequirableBuiltin } from './types'
 
 // Profile builder saves (community admin). The database decides who may write (RLS, column grants,
 // and the RPCs' own admin check); the role check here only gives a friendly error first.
@@ -98,6 +98,23 @@ export async function saveListAction(slug: string, list: ChoiceList, items: List
 }
 
 // The basic fields this community shows. Saved on every switch; the switch moves first.
+// "Like system" (client feedback 261214): the eight like texts. An empty one goes back to the default.
+export async function saveLikeTextsAction(slug: string, texts: LikeTexts): Promise<BuilderResult> {
+  if (!isRecord(texts) || !LIKE_TEXT_KEYS.every((key) => typeof texts[key] === 'string' && texts[key].length <= LIKE_TEXT_MAX)) {
+    return { error: t.likes.invalid }
+  }
+  const community = await adminCommunity(slug)
+  if (!community) return { error: t.builder.notAllowed }
+
+  const supabase = await createClient()
+  const { error } = await supabase.rpc('save_like_texts', {
+    p_community: community.id,
+    p_texts: Object.fromEntries(LIKE_TEXT_KEYS.map((key) => [key, texts[key].trim()])),
+  })
+  if (error) return { error: t.likes.invalid }
+  updateTag(fieldsTag(community.id))
+}
+
 export async function saveBuiltinsAction(slug: string, builtins: Builtins): Promise<BuilderResult> {
   if (!isRecord(builtins) || !BUILTINS.every((key) => isBool(builtins[key]))) return { error: t.builder.invalid }
 

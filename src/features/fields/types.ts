@@ -47,6 +47,13 @@ export const LAYOUT_BUILTINS = ['photo', 'lookingFor', 'age', 'country', 'distri
 export type LayoutBuiltin = (typeof LAYOUT_BUILTINS)[number]
 export type LayoutItem = { type: 'field'; id: string } | { type: 'builtin'; key: LayoutBuiltin }
 
+// The like system's texts (client feedback 261214), set in the profile builder: the button's four
+// states, the "Likes:" line, and the list labels. Mirrors public.save_like_texts.
+export const LIKE_TEXT_KEYS = ['likeButton', 'likeBack', 'liked', 'match', 'likes', 'likedMe', 'iLiked', 'matchList'] as const
+export type LikeTextKey = (typeof LIKE_TEXT_KEYS)[number]
+export type LikeTexts = Record<LikeTextKey, string>
+export const LIKE_TEXT_MAX = 40
+
 // Everything is included, retired rows too: old answers still need their labels.
 // layout: the profile's order, top to bottom (fields and basic fields, shown or not).
 export type ProfileSchema = {
@@ -58,4 +65,5 @@ export type ProfileSchema = {
   builtins: Builtins
   requiredBuiltins: RequirableBuiltin[] // shown ones only count (missingRequired)
   layout: LayoutItem[]
+  likeTexts: LikeTexts // the admin's texts, the defaults where none is set
 }

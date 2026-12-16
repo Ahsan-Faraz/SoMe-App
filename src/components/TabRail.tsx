@@ -8,6 +8,7 @@ import { Icon, type IconName } from '@/components/ui/Icon'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { LogoutButton } from '@/features/auth/components/LogoutButton'
 import { t } from '@/lib/i18n'
+import { SocialMarks } from '@/features/profiles/components/SocialMarks'
 
 const tabs: { id: 'chats' | 'profiles' | 'ads'; href: string; icon: IconName; label: string }[] = [
   { id: 'chats', href: 'chats', icon: 'chatSolid', label: t.nav.chats },
@@ -17,11 +18,14 @@ const tabs: { id: 'chats' | 'profiles' | 'ads'; href: string; icon: IconName; la
 
 export function TabRail({
   community,
+  communityId,
   communityName,
   userId,
   username,
 }: {
   community: string
+  // Set for approved members: the new-likes and new-visitors marks on your icon (client feedback 261214).
+  communityId: string | null
   communityName: string
   userId: string | null
   username: string | null
@@ -45,7 +49,10 @@ export function TabRail({
           aria-label={t.chats.yourProfile}
           className={`flex items-center gap-3 rounded-lg py-1 hover:bg-hover ${open ? 'px-1' : ''}`}
         >
-          <Avatar name={username} seed={userId} size="sm" />
+          <span className="relative shrink-0">
+            <Avatar name={username} seed={userId} size="sm" />
+            {communityId ? <SocialMarks communityId={communityId} userId={userId} /> : null}
+          </span>
           {open ? (
             <span className="min-w-0 leading-tight">
               <span className="block truncate text-[15px] font-bold">{username}</span>

@@ -101,7 +101,7 @@ export function ProfileList({
     <>
       <ScreenHeader
         title={t.profiles.title}
-        leading={<OwnProfileLink community={community} viewer={viewer} back={`/${community}/profiles`} />}
+        leading={<OwnProfileLink community={community} communityId={search.communityId} viewer={viewer} back={`/${community}/profiles`} />}
         right={
           <span className="flex">
             <Link href={`/${community}/profiles/swipe`} aria-label={t.profiles.swipe} title={t.profiles.swipe} className={headerButton}>

@@ -9,6 +9,7 @@ import { requireAdmin } from '@/features/auth/queries'
 import { getCommunity } from '@/features/communities/queries'
 import { BuiltinsForm } from '@/features/fields/components/BuiltinsForm'
 import { FieldList } from '@/features/fields/components/FieldList'
+import { LikeTextsForm } from '@/features/fields/components/LikeTextsForm'
 import { getProfileSchema } from '@/features/fields/queries'
 import { t } from '@/lib/i18n'
 
@@ -75,6 +76,7 @@ async function Content({ params }: PageProps<'/[community]/admin/fields'>) {
             {t.builder.addField}
           </Link>
         </section>
+        <LikeTextsForm community={community} texts={schema.likeTexts} />
       </div>
     </div>
   )
