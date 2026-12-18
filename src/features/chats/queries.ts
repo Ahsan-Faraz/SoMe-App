@@ -6,7 +6,7 @@ import { isUuid } from '@/lib/guards'
 import { createClient } from '@/lib/supabase/server'
 import { withThumbnails } from './images'
 import { CHAT_LIST_PAGE, toChatListItem } from './list'
-import { MESSAGE_PAGE, toMessage, type MessageRow } from './messages'
+import { CATCH_UP_LIMIT, MESSAGE_PAGE, toMessage, type MessageRow } from './messages'
 import type { ChatHeader, ChatListItem, ChatPage, DirectoryEntry } from './types'
 
 // Chats read through RPCs that check the caller's membership and the community
@@ -41,6 +41,7 @@ export const getChatHeader = cache(async (slug: string, chatId: string): Promise
         name: row.name,
         otherUserId: row.other_user_id,
         lastSeq: Number(row.last_seq),
+        lastReadSeq: Number(row.last_read_seq ?? 0),
         blocked: row.blocked,
         manage: row.manage,
         canPost: row.can_post,
@@ -50,6 +51,9 @@ export const getChatHeader = cache(async (slug: string, chatId: string): Promise
       }
     : null
 })
+
+// Read messages shown above the first unread one, so it is clear where the new ones start.
+const UNREAD_CONTEXT = 2
 
 // A4: the header and the newest messages, in one round trip (both calls run at once); the page's
 // photo thumbnails are then signed in one Storage call (only when it has photos).
@@ -65,12 +69,44 @@ export async function getChatPage(slug: string, chatId: string, viewerId: string
   if (messages.error) throw messages.error
   if (!header) return null
   const statuses = Object.fromEntries(schema.statuses.map((status) => [status.id, status.label]))
-  const rows = messages.data as MessageRow[]
+  let rows = messages.data as MessageRow[]
+  let hasOlder = rows.length === MESSAGE_PAGE
+  // Open at the first unread message (client feedback 261218), with a few read ones above it. Up to
+  // 100 back: one more call fills the gap to the newest page. Further back: the 100 messages from
+  // there instead (seq is in order, so a range of numbers is a range of messages); newer ones load
+  // as the reader scrolls down.
+  let hasNewer = false
+  const unread = header.lastSeq > header.lastReadSeq
+  const oldest = rows.at(-1)?.seq
+  const from = header.lastReadSeq + 1 - UNREAD_CONTEXT // the oldest message to have on screen
+  if (unread && hasOlder && oldest !== undefined && oldest > from) {
+    const gap = oldest - from
+    const near = rows.length + gap <= CATCH_UP_LIMIT
+    const more = await supabase.rpc(
+      'list_messages',
+      near
+        ? { p_community: community.id, p_chat: chatId, p_before: oldest, p_limit: gap }
+        : { p_community: community.id, p_chat: chatId, p_after: from - 1, p_before: from + CATCH_UP_LIMIT, p_limit: CATCH_UP_LIMIT },
+    )
+    if (more.error) throw more.error
+    const span = more.data as MessageRow[]
+    if (near) {
+      hasOlder = span.length === gap
+      rows = [...rows, ...span]
+    } else {
+      hasOlder = from > 1
+      hasNewer = true
+      rows = span
+    }
+  }
   const page = rows.map((row) => toMessage(row, viewerId, header.kind === 'group', statuses)).reverse()
+  const firstUnread = unread ? (page.find((message) => message.seq !== null && message.seq > header.lastReadSeq && !message.mine)?.seq ?? null) : null
   return {
     ...header,
     messages: await withThumbnails(supabase, page),
-    hasOlder: rows.length === MESSAGE_PAGE,
+    hasOlder,
+    hasNewer,
+    firstUnread,
   }
 }
 

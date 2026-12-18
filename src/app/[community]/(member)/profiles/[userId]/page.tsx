@@ -11,8 +11,9 @@ import { Icon } from '@/components/ui/Icon'
 import { ProfileIcon } from '@/features/profiles/components/ProfileIcon'
 import { ProfileActions } from '@/features/profiles/components/ProfileActions'
 import { ProfileView } from '@/features/profiles/components/ProfileView'
+import { ViewPing } from '@/features/profiles/components/ViewPing'
 import { t } from '@/lib/i18n'
-import { getProfile } from '@/features/profiles/queries'
+import { getProfile, getProfileSocial } from '@/features/profiles/queries'
 import { backFrom, withBack } from '@/lib/back'
 import { RouteSkeleton } from '../../../loading'
 
@@ -30,10 +31,12 @@ async function ProfileContent({ params, searchParams }: PageProps<'/[community]/
   if (!viewer || !info) redirect(`/${community}/login`)
 
   // "+" is for the community admin and for group admins (their own groups only, client feedback 261208).
-  const [profile, schema, adminGroups] = await Promise.all([
+  // The like line (client feedback 261214) comes in the same parallel batch.
+  const [profile, schema, adminGroups, social] = await Promise.all([
     getProfile(community, userId),
     getProfileSchema(info.id),
     viewer.role === 'member' ? listMyAdminGroups(community) : [],
+    viewer.role === 'pending' ? null : getProfileSocial(info.id, userId),
   ])
   if (!profile) {
     // Applicants see only their own profile (the database returns no other): back to their application.
@@ -73,7 +76,8 @@ async function ProfileContent({ params, searchParams }: PageProps<'/[community]/
       }
       footer={<ProfileActions community={community} profile={profile} isAdmin={viewer.role === 'admin' || adminGroups.length > 0} />}
     >
-      <ProfileView community={community} communityId={info.id} profile={profile} schema={schema} section={section} here={here} />
+      {profile.own ? null : <ViewPing communityId={info.id} userId={profile.id} />}
+      <ProfileView community={community} communityId={info.id} profile={profile} schema={schema} section={section} here={here} social={social} />
     </Screen>
   )
 }

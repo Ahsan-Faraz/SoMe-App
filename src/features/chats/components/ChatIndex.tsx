@@ -33,7 +33,7 @@ export function ChatIndex({
       {/* The same header as Profiles and Ads: your icon, the title in the middle (client feedback 261204). */}
       <ScreenHeader
         title={t.chats.title}
-        leading={pane ? undefined : <OwnProfileLink community={community} viewer={viewer} back={`/${community}/chats`} />}
+        leading={pane ? undefined : <OwnProfileLink community={community} communityId={communityId} viewer={viewer} back={`/${community}/chats`} />}
         right={
           <span className="flex items-center">
             {pane ? null : <ThemeToggle className={`${iconButton} rail:hidden`} />}

@@ -23,6 +23,7 @@ async function MemberNav({ params }: { params: LayoutProps<'/[community]'>['para
       {viewer && viewer.role !== 'pending' ? <ActivityPing community={community} /> : null}
       <TabRail
         community={community}
+        communityId={viewer && viewer.role !== 'pending' && info ? info.id : null}
         communityName={info?.name ?? ''}
         userId={viewer?.userId ?? null}
         username={viewer?.username ?? null}

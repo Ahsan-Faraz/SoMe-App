@@ -37,6 +37,7 @@ async function SwipeContent({ params }: PageProps<'/[community]/profiles/swipe'>
       builtins={schema.builtins}
       layout={schema.layout}
       fields={schema.fields.filter((field) => field.active)}
+      likeTexts={schema.likeTexts}
     />
   )
 }

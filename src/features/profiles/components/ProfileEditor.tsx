@@ -33,7 +33,22 @@ type Lists = Pick<ProfileSchema, 'statuses' | 'substatuses' | 'countries' | 'dis
 // their substatus. `nodes` are the basic fields that are not form inputs (the image, the score, linked
 // profiles), server-rendered and placed in order. The score is recomputed by the database.
 // Before applying, required fields are marked and the ones still empty (as saved) are listed.
-export function ProfileEditor({ owner, profile, lists, facts, nodes }: { owner: Owner; profile: Editable; lists: Lists; facts: ReactNode; nodes: BuiltinNodes }) {
+// statusAside: shown at the end of the Status line (the Score, client feedback 261214).
+export function ProfileEditor({
+  owner,
+  profile,
+  lists,
+  facts,
+  statusAside,
+  nodes,
+}: {
+  owner: Owner
+  profile: Editable
+  lists: Lists
+  facts: ReactNode
+  statusAside?: ReactNode
+  nodes: BuiltinNodes
+}) {
   const [message, setMessage] = useState('')
   // The form is a draft of the saved profile: a newer save (fresh props) opens it fresh.
   const version = JSON.stringify([profile.statusId, profile.lookingForIds, profile.countryId, profile.districtId, profile.place, profile.people, profile.values])
@@ -41,11 +56,11 @@ export function ProfileEditor({ owner, profile, lists, facts, nodes }: { owner: 
 
   return (
     <>
-      <div className="mb-6 grid gap-4 rounded-2xl bg-sunken p-4">
-        <StatusField slug={owner.slug} statusId={profile.statusId} status={profile.status} statuses={lists.statuses} />
-        {lists.builtins.visibility ? <VisibleToggle slug={owner.slug} visible={profile.visibleInSearch} /> : null}
+      <div className="mb-5 grid rounded-2xl bg-sunken px-4 py-2">
+        <StatusField slug={owner.slug} statusId={profile.statusId} status={profile.status} statuses={lists.statuses} aside={statusAside} />
         {facts}
-        {missing.length > 0 ? <MissingFields missing={missing} /> : null}
+        {lists.builtins.visibility ? <VisibleToggle slug={owner.slug} visible={profile.visibleInSearch} /> : null}
+        {missing.length > 0 ? <div className="mt-2"><MissingFields missing={missing} /></div> : null}
       </div>
       {profile.statusId ? (
         <EditForm key={version} owner={owner} profile={profile} lists={lists} nodes={nodes} message={message} setMessage={setMessage} />
@@ -75,7 +90,7 @@ function MissingFields({ missing }: { missing: string[] }) {
 }
 
 // Picked once ("Set status"); after that it is shown locked: only the community admin changes it (A21).
-function StatusField({ slug, statusId, status, statuses }: { slug: string; statusId: string | null; status: string; statuses: Lists['statuses'] }) {
+function StatusField({ slug, statusId, status, statuses, aside }: { slug: string; statusId: string | null; status: string; statuses: Lists['statuses']; aside?: ReactNode }) {
   const [choice, setChoice] = useState('')
   const [error, setError] = useState('')
   const [pending, startTransition] = useTransition()
@@ -91,12 +106,13 @@ function StatusField({ slug, statusId, status, statuses }: { slug: string; statu
 
   if (statusId) {
     return (
-      <div className={fieldLabel}>
-        <span>{t.profiles.status}</span>
-        <p className="flex h-11 items-center gap-2 text-[16px] font-normal">
-          <Icon name="lock" className="size-4 text-muted" />
-          {status}
+      <div className="flex min-h-7 min-w-0 items-center justify-between gap-3 text-[15px]">
+        <p className="flex min-w-0 items-center gap-1.5">
+          <span className="font-semibold text-ink">{t.profiles.status}:</span>
+          <Icon name="lock" className="size-4 shrink-0 text-muted" />
+          <span className="truncate text-ink-soft">{status}</span>
         </p>
+        {aside}
       </div>
     )
   }

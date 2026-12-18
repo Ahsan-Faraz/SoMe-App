@@ -39,9 +39,13 @@ const IMAGE_MAX_HEIGHT_PX = 320
 // An empty new DM looks this often for the DM the other person may have made (one indexed lookup).
 const NEW_DM_CHECK_MS = 3000
 
+// Space above the first unread message when a chat opens there.
+const UNREAD_GAP_PX = 12
+
 // After the next render: stick to the bottom, keep this distance from the bottom (an older page was
-// added above), or leave the scroll where it is.
-type Anchor = 'bottom' | number | null
+// added above), show this message at the top when it is above the screen (the first unread one,
+// client feedback 261218), or leave the scroll where it is.
+type Anchor = 'bottom' | number | { seq: number } | null
 
 // A picture you are sending: the image to upload, and the upload once done (a retry reuses it).
 type Outgoing = { blob: Blob; verified: boolean; uploaded: UploadedPhoto | null }
@@ -64,6 +68,9 @@ export function ChatThread({
   group,
   initial,
   hasOlder,
+  firstUnread = null,
+  hasNewer = false,
+  lastSeq = 0,
   blocked: blockedOnServer = false,
   statuses,
   viewerId,
@@ -80,6 +87,9 @@ export function ChatThread({
   group: boolean
   initial: ChatMessage[] // oldest first
   hasOlder: boolean
+  firstUnread?: number | null // open here instead of at the newest message
+  hasNewer?: boolean // the page stops before the newest message: the rest loads on scroll down
+  lastSeq?: number // the chat's newest number when the page was read (deleted posts included)
   blocked?: boolean // a DM where one of the two blocked the other
   statuses: Record<string, string> // Status id → label, for live group posts
   viewerId: string
@@ -92,6 +102,15 @@ export function ChatThread({
   const router = useRouter()
   const [items, setItems] = useState(initial)
   const [older, setOlder] = useState(hasOlder)
+  // Many unread: the page starts at the first unread message and newer ones load on scroll down.
+  // Until the newest is on screen, live posts are not added (they come in order with the rest), the
+  // view does not stick to the bottom, and reading marks only what was shown.
+  const [newer, setNewer] = useState(hasNewer)
+  const newerNow = useRef(hasNewer)
+  const showNewer = (more: boolean) => {
+    newerNow.current = more
+    setNewer(more)
+  }
   const [draft, setDraft] = useState('')
   const [selected, setSelected] = useState<ChatMessage | null>(null)
   const [replying, setReplying] = useState<ChatMessage | null>(null)
@@ -112,12 +131,24 @@ export function ChatThread({
   const blocked = blockedHere ?? blockedOnServer
   const scroller = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLOListElement>(null)
-  useStickToBottom(scroller, list, NEAR_BOTTOM_PX)
+  useStickToBottom(scroller, list, NEAR_BOTTOM_PX, () => !newerNow.current, firstUnread === null)
   const input = useRef<HTMLTextAreaElement>(null)
   const latest = useRef(items) // the messages on screen, for callbacks that outlive a render
-  const anchor = useRef<Anchor>('bottom')
+  const anchor = useRef<Anchor>(firstUnread === null ? 'bottom' : { seq: firstUnread })
   const loadingOlder = useRef(false)
+  const loadingNewer = useRef(false)
   const readUpTo = useRef(0)
+  // Numbers of posts that were deleted (the newest may be one): read with the chat, else a deleted
+  // last post left the chat unread for good (client feedback 261218).
+  const gone = useRef(lastSeq)
+  // The newest number known (the page's, or a live post's): newer messages load up to it.
+  const lastKnown = useRef(lastSeq)
+  // Newer messages load after this number (the newest on screen, or past a stretch of deleted ones).
+  const forward = useRef(newestSeq(initial))
+  useEffect(() => {
+    gone.current = Math.max(gone.current, lastSeq)
+    lastKnown.current = Math.max(lastKnown.current, lastSeq)
+  }, [lastSeq])
   const outgoing = useRef(new Map<string, Outgoing>()) // clientId → a picture being sent
   // Asked once per open chat, after the admin's first post: the server emails an applicant (at most
   // once per 3 hours) and says when there is no need to ask again.
@@ -136,6 +167,15 @@ export function ChatThread({
       const frame = requestAnimationFrame(() => (element.scrollTop = element.scrollHeight))
       return () => cancelAnimationFrame(frame)
     }
+    if (typeof mode === 'object') {
+      element.scrollTop = element.scrollHeight
+      const first = list.current?.querySelector<HTMLElement>(`[data-seq="${mode.seq}"]`)
+      if (!first) return
+      const top = first.getBoundingClientRect().top - element.getBoundingClientRect().top + element.scrollTop
+      // Everything new already fits on the screen: stay at the newest message.
+      if (top < element.scrollTop) element.scrollTop = top - UNREAD_GAP_PX
+      return
+    }
     element.scrollTop = element.scrollHeight - mode
   }, [items])
 
@@ -153,11 +193,21 @@ export function ChatThread({
     [viewerId, group, statuses],
   )
 
+  // Shown again after a while away (pages stay alive): what came in meanwhile opens at its first post.
+  const returning = useRef(false)
+
+  // back: what came in while the chat was away (a catch-up after it showed again).
   const receive = useCallback(
-    async (rows: MessageRow[]) => {
+    async (rows: MessageRow[], back = false) => {
       if (rows.length === 0) return
+      if (newerNow.current) {
+        // Not on screen yet: it loads in order on scroll down.
+        lastKnown.current = Math.max(lastKnown.current, ...rows.map((row) => row.seq))
+        return
+      }
       const incoming = await toMessages(rows)
-      if (nearBottom()) anchor.current = 'bottom'
+      const first = back ? (incoming.find((message) => message.seq !== null && !message.mine)?.seq ?? null) : null
+      if (nearBottom()) anchor.current = first === null ? 'bottom' : { seq: first }
       setItems((current) => mergeMessages(current, incoming))
     },
     [toMessages],
@@ -167,6 +217,9 @@ export function ChatThread({
   // the newest page instead (older ones load on scroll up), so nothing is skipped silently.
   const catchUp = useCallback(async () => {
     if (!chatId) return
+    const back = returning.current
+    returning.current = false
+    if (newerNow.current) return // the newer messages load on scroll down
     const { data, error } = await createClient().rpc('list_messages', {
       p_community: communityId,
       p_chat: chatId,
@@ -175,7 +228,7 @@ export function ChatThread({
     })
     if (error || !data) return
     const rows = data as unknown as MessageRow[]
-    if (rows.length < CATCH_UP_LIMIT) return receive(rows)
+    if (rows.length < CATCH_UP_LIMIT) return receive(rows, back)
     const page = await toMessages(rows.slice(0, MESSAGE_PAGE))
     anchor.current = 'bottom'
     setItems((current) => mergeMessages(current.filter((message) => message.seq === null), page))
@@ -184,7 +237,8 @@ export function ChatThread({
 
   // Read up to the newest message on screen; only when that moved on.
   const markRead = useCallback(async () => {
-    const seq = newestSeq(latest.current)
+    const shown = newestSeq(latest.current)
+    const seq = newerNow.current ? shown : Math.max(shown, gone.current)
     if (!chatId || seq <= readUpTo.current) return
     readUpTo.current = seq
     await createClient().rpc('mark_read', { p_community: communityId, p_chat: chatId, p_seq: seq })
@@ -210,7 +264,10 @@ export function ChatThread({
   })
   const onRemoved = useEffectEvent((payload: unknown) => {
     const seqs = (payload ?? {}) as { seqs?: unknown }
-    if (Array.isArray(seqs.seqs)) setItems((current) => current.filter((message) => message.seq === null || !(seqs.seqs as unknown[]).includes(message.seq)))
+    if (!Array.isArray(seqs.seqs)) return
+    const removed = seqs.seqs.filter((seq): seq is number => typeof seq === 'number')
+    gone.current = Math.max(gone.current, ...removed)
+    setItems((current) => current.filter((message) => message.seq === null || !removed.includes(message.seq)))
   })
   const onCatchUp = useEffectEvent(() => void catchUp())
   const onDeleted = useEffectEvent(() => router.replace(`/${community}/chats`))
@@ -227,6 +284,8 @@ export function ChatThread({
     const supabase = createClient()
     let channel: RealtimeChannel | null = null
     let active = true
+    // The first catch-up after this showing: none on the first showing (the server page is new).
+    returning.current = readUpTo.current > 0
     void markRead()
     void (async () => {
       await supabase.realtime.setAuth()
@@ -302,11 +361,59 @@ export function ChatThread({
     setOlder(rows.length === MESSAGE_PAGE)
   }, [chatId, communityId, older, toMessages])
 
-  // A first page shorter than the screen can't be scrolled: load older ones until it can.
+  // The next stretch of newer messages, added below (the view stays where it is). Numbers are in
+  // order, so one range of 100 numbers is the next 100 messages (fewer where some were deleted).
+  const loadNewer = useCallback(async () => {
+    if (!chatId || !newerNow.current || loadingNewer.current) return
+    loadingNewer.current = true
+    let rows: MessageRow[] = []
+    // A stretch with every post deleted comes back empty: go on to the next one.
+    while (rows.length === 0 && forward.current < lastKnown.current) {
+      const from = forward.current
+      const { data, error } = await createClient().rpc('list_messages', {
+        p_community: communityId,
+        p_chat: chatId,
+        p_after: from,
+        p_before: from + CATCH_UP_LIMIT + 1,
+        p_limit: CATCH_UP_LIMIT,
+      })
+      if (error || !data) {
+        loadingNewer.current = false
+        return
+      }
+      rows = data as unknown as MessageRow[]
+      forward.current = Math.min(from + CATCH_UP_LIMIT, lastKnown.current)
+    }
+    const page = await toMessages(rows)
+    loadingNewer.current = false
+    setItems((current) => mergeMessages(current, page))
+    const more = forward.current < lastKnown.current
+    showNewer(more)
+    // Now at the newest: anything posted meanwhile, and the read mark up to the end.
+    if (!more) void catchUp()
+  }, [chatId, communityId, toMessages, catchUp])
+
+  // Sending while newer messages are still to load: jump to the newest page first.
+  const loadNewest = useCallback(async () => {
+    if (!chatId) return
+    const { data, error } = await createClient().rpc('list_messages', { p_community: communityId, p_chat: chatId, p_limit: MESSAGE_PAGE })
+    if (error || !data) return
+    const rows = data as unknown as MessageRow[]
+    const page = await toMessages(rows)
+    showNewer(false)
+    forward.current = Math.max(forward.current, newestSeq(page))
+    anchor.current = 'bottom'
+    setItems((current) => mergeMessages(current.filter((message) => message.seq === null), page))
+    setOlder(rows.length === MESSAGE_PAGE)
+  }, [chatId, communityId, toMessages])
+
+  // A first page shorter than the screen can't be scrolled: load older (or newer) ones until it can.
   useEffect(() => {
     const element = scroller.current
-    if (older && element && element.scrollHeight <= element.clientHeight + OLDER_AT_PX) void loadOlder()
-  }, [items, older, loadOlder])
+    if (!element || element.scrollHeight > element.clientHeight + OLDER_AT_PX) return
+    if (older) void loadOlder()
+    else if (newer) void loadNewer()
+  }, [items, older, newer, loadOlder, loadNewer])
 
   // Save one post (again, after a failure: the same clientId, so it is saved once; a picture already
   // uploaded is not uploaded again). A new DM is made first, then the page moves to it.
@@ -386,6 +493,7 @@ export function ChatThread({
     }
     anchor.current = 'bottom'
     setItems((current) => [...current, message])
+    if (newerNow.current) void loadNewest()
     setReplying(null)
     setNotice(null)
     void deliver(message)
@@ -401,7 +509,6 @@ export function ChatThread({
       return
     }
     setDraft('')
-    if (input.current) input.current.style.height = 'auto'
     post(body, null, null)
   }
 
@@ -445,6 +552,8 @@ export function ChatThread({
     setEditing(message)
     setDraft(message.body)
     input.current?.focus()
+    // The cursor after the old text (phones put it at the start).
+    requestAnimationFrame(() => input.current?.setSelectionRange(message.body.length, message.body.length))
   }
 
   function stopEdit() {
@@ -471,6 +580,7 @@ export function ChatThread({
     if (!chatId || message.seq === null || !window.confirm(t.chats.deleteConfirm)) return
     const result = await deleteMessageAction(community, chatId, message.seq)
     if (result) return setNotice(result.error)
+    gone.current = Math.max(gone.current, message.seq)
     setItems((current) => {
       // The post, then every comment under it, then theirs (the broadcast also lists them).
       const gone = new Set([message.seq])
@@ -517,13 +627,24 @@ export function ChatThread({
 
   const canWrite = rules.post && !blocked
 
+  // The writing box fits its text (up to its highest), also when the text was put there: an old post
+  // being edited, or a kept draft (client feedback 261218: the edit box stayed one line high).
+  useLayoutEffect(() => {
+    const box = input.current
+    if (!box) return
+    box.style.height = 'auto'
+    box.style.height = `${box.scrollHeight}px`
+  }, [draft, editing])
+
   return (
     <>
       <div
         ref={scroller}
         className={scrollArea}
         onScroll={(event) => {
-          if (event.currentTarget.scrollTop < OLDER_AT_PX) void loadOlder()
+          const box = event.currentTarget
+          if (box.scrollTop < OLDER_AT_PX) void loadOlder()
+          if (newerNow.current && box.scrollHeight - box.scrollTop - box.clientHeight < OLDER_AT_PX) void loadNewer()
         }}
       >
         {older ? <p className="pt-4 text-center text-[13px] text-muted">{t.chats.loadingOlder}</p> : null}
@@ -534,6 +655,7 @@ export function ChatThread({
           {items.map((message) => (
             <li
               key={message.id}
+              data-seq={message.seq ?? undefined}
               className="flex gap-3 pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]"
               onContextMenu={(event) => {
                 event.preventDefault()
@@ -630,6 +752,7 @@ export function ChatThread({
           ))}
         </ol>
 
+        {newer ? <p className="pb-4 text-center text-[13px] text-muted">{t.chats.loadingNewer}</p> : null}
         {notice ? <p className="px-4 pb-2 text-[14px] font-medium text-ink-soft sm:px-8">{notice}</p> : null}
       </div>
 
@@ -669,14 +792,10 @@ export function ChatThread({
               value={draft}
               rows={1}
               maxLength={MESSAGE_MAX}
-              onChange={(event) => {
-                setDraft(event.target.value)
-                event.target.style.height = 'auto'
-                event.target.style.height = `${event.target.scrollHeight}px`
-              }}
+              onChange={(event) => setDraft(event.target.value)}
               placeholder={t.chats.placeholder}
               aria-label={t.chats.message}
-              className="max-h-32 min-h-11 flex-1 resize-none rounded-3xl border border-line-strong bg-canvas px-4 py-2.5 text-[16px] outline-none focus:border-accent"
+              className={`${editing ? 'max-h-[40dvh]' : 'max-h-32'} min-h-11 flex-1 resize-none rounded-3xl border border-line-strong bg-canvas px-4 py-2.5 text-[16px] outline-none focus:border-accent`}
             />
             <button
               type="submit"
@@ -703,7 +822,12 @@ export function ChatThread({
         />
       ) : null}
 
-      {picture ? <PictureSheet communityId={communityId} onClose={() => setPicture(false)} onPick={(shot) => void sendPicture(shot)} /> : null}
+      {picture ? <PictureSheet communityId={communityId} onClose={() => setPicture(false)} onPick={(shot) => void sendPicture(shot)}
+          onFailed={() => {
+            setPicture(false)
+            setNotice(t.chats.pictureUnreadable)
+          }}
+        /> : null}
       {viewing ? <ImageViewer {...viewing} onClose={() => setViewing(null)} /> : null}
     </>
   )

@@ -1,9 +1,9 @@
 import 'server-only'
 import { cacheLife, cacheTag } from 'next/cache'
-import { locale } from '@/lib/i18n'
+import { locale, t } from '@/lib/i18n'
 import { createAdminClient } from '@/lib/supabase/admin'
 import type { Json } from '@/lib/supabase/database.types'
-import { FIELD_KINDS, LAYOUT_BUILTINS, REQUIRABLE_BUILTINS, type FieldKind, type LayoutBuiltin, type ProfileSchema } from './types'
+import { FIELD_KINDS, LAYOUT_BUILTINS, LIKE_TEXT_KEYS, REQUIRABLE_BUILTINS, type FieldKind, type LayoutBuiltin, type LikeTexts, type ProfileSchema } from './types'
 
 // Bounds from the migrations: at most 200 choices per list (4 lists), positions 0–999.
 const OPTIONS_LIMIT = 1000
@@ -42,7 +42,7 @@ export async function getProfileSchema(communityId: string): Promise<ProfileSche
       .limit(FIELDS_LIMIT),
     db
       .from('communities')
-      .select('show_looking_for, show_visibility, show_photo, show_score, show_age, show_country, show_district, show_place, show_links, required_builtins')
+      .select('show_looking_for, show_visibility, show_photo, show_score, show_age, show_country, show_district, show_place, show_links, required_builtins, like_texts')
       .eq('id', communityId)
       .single(),
     db.from('profile_layout').select('builtin, position').eq('community_id', communityId).limit(LAYOUT_BUILTINS.length),
@@ -101,7 +101,19 @@ export async function getProfileSchema(communityId: string): Promise<ProfileSche
       // On a tie the basic field comes first.
       .sort((a, b) => a.position - b.position || a.first - b.first)
       .map(({ item }) => item),
+    likeTexts: likeTexts(show.like_texts),
   }
+}
+
+// The admin's like texts over the app's defaults (an unset or empty one is the default).
+function likeTexts(saved: Json): LikeTexts {
+  const own = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {}
+  const texts = { ...t.likes.defaults } as LikeTexts
+  for (const key of LIKE_TEXT_KEYS) {
+    const value = own[key]
+    if (typeof value === 'string' && value.trim()) texts[key] = value
+  }
+  return texts
 }
 
 // {"en": "Bike type"} -> the label in the current language, else any language it has (ADR 0001).

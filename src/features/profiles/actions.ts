@@ -103,6 +103,18 @@ export async function setVisibleAction(slug: string, visible: boolean): Promise<
   return done(supabase, await supabase.rpc('save_profile', { p_community: community.id, p_profile: { visible_in_search: visible }, p_values: [] }))
 }
 
+// Like someone's profile, or take the like back (client feedback 261214). The database refuses your
+// own profile, an applicant's and anyone across a block. refresh() sends the new Likes line back.
+export async function setLikeAction(slug: string, userId: string, like: boolean): Promise<ProfileResult> {
+  if (!isUuid(userId) || !isBool(like)) return { error: t.profiles.invalid }
+  const community = await getCommunity(slug)
+  if (!community) return { error: t.profiles.notAllowed }
+  const supabase = await createClient()
+  const { error } = await supabase.rpc('set_like', { p_community: community.id, p_user: userId, p_like: like })
+  if (error) return { error: t.likes.failed }
+  refresh()
+}
+
 // A photo the phone has just uploaded (both files), put in its place. The one it replaces is deleted.
 export async function addPhotoAction(slug: string, photo: UploadedPhoto, slot: PhotoSlot): Promise<ProfileResult> {
   if (!isUploadedPhoto(photo) || !isPhotoSlot(slot)) return { error: t.profiles.invalid }
