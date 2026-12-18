@@ -48,6 +48,7 @@ export type ChatHeader = {
   name: string
   otherUserId: string | null
   lastSeq: number
+  lastReadSeq: number // the viewer has read up to here
   blocked: boolean
   manage: boolean
   canPost: boolean
@@ -56,8 +57,10 @@ export type ChatHeader = {
   infoHeadline: string | null
 }
 
-// A4: the header and the newest page of messages, oldest first.
-export type ChatPage = ChatHeader & { messages: ChatMessage[]; hasOlder: boolean }
+// A4: the header and the newest page of messages, oldest first (more when the first unread message is
+// further back, 261218). firstUnread: the seq to open the chat at, or null to open at the newest.
+// hasNewer: the page stops before the newest message (many unread); the rest loads on scroll down.
+export type ChatPage = ChatHeader & { messages: ChatMessage[]; hasOlder: boolean; hasNewer: boolean; firstUnread: number | null }
 
 export type DirectoryEntry = {
   id: string

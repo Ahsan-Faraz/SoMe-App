@@ -14,10 +14,12 @@ export function PictureSheet({
   communityId,
   onClose,
   onPick,
+  onFailed,
 }: {
   communityId: string
   onClose: () => void
   onPick: (shot: PickedPhoto) => void
+  onFailed: () => void // a picked picture could not be opened
 }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [camera, setCamera] = useState(false)
@@ -54,9 +56,15 @@ export function PictureSheet({
           className="hidden"
           onChange={async (event) => {
             const file = event.target.files?.[0]
+            event.target.value = '' // the same picture can be picked again
             if (!file) return
-            const { blob } = await resizeImage(file, IMAGE_FULL_PX)
-            onPick({ src: await blobDataUrl(blob), verified: false, date: formatStamp(Date.now()), blob })
+            // A picture the phone can't open said so (it was dropped without a word, 261218).
+            try {
+              const { blob } = await resizeImage(file, IMAGE_FULL_PX)
+              onPick({ src: await blobDataUrl(blob), verified: false, date: formatStamp(Date.now()), blob })
+            } catch {
+              onFailed()
+            }
           }}
         />
       </div>

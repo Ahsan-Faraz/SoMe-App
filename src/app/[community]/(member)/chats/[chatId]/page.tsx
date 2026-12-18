@@ -109,6 +109,9 @@ async function ChatContent({ params }: PageProps<'/[community]/chats/[chatId]'>)
         group={chat.kind === 'group'}
         initial={chat.messages}
         hasOlder={chat.hasOlder}
+        firstUnread={chat.firstUnread}
+        hasNewer={chat.hasNewer}
+        lastSeq={chat.lastSeq}
         blocked={chat.blocked}
         statuses={statuses}
         viewerId={viewer.userId}
