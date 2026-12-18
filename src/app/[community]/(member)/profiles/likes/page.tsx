@@ -27,15 +27,17 @@ async function LikesContent({ params }: PageProps<'/[community]/profiles/likes'>
   if (viewer.role === 'pending') redirect(`/${community}/pending`)
 
   const [rows, schema] = await Promise.all([listMyLikes(info.id), getProfileSchema(info.id)])
+  // When these rows were read: the list is marked seen only after that (MarkSeen).
+  const renderedAt = Date.now()
   const self = `/${community}/profiles/likes`
 
   return (
     <div className="min-h-app w-full bg-canvas">
       <ScreenHeader title={viewer.username} backHref={`/${community}/profiles/${viewer.userId}`} />
-      <MarkSeen communityId={info.id} kind="likes" />
+      <MarkSeen communityId={info.id} kind="likes" renderedAt={renderedAt} />
       <main className="mx-auto w-full max-w-2xl pb-12">
         <h2 className="px-4 pt-5 pb-2 text-center text-[18px] font-bold">{schema.likeTexts.likedMe}</h2>
-        <SocialList community={community} rows={rows} self={self} texts={schema.likeTexts} empty={t.likes.noLikes} matchOnly />
+        <SocialList community={community} kind="likes" rows={rows} self={self} texts={schema.likeTexts} empty={t.likes.noLikes} />
       </main>
     </div>
   )

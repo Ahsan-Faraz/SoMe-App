@@ -87,7 +87,7 @@ export function ProfileView({
           top={
             <>
               {social ? <LikeButton community={community} userId={profile.id} iLike={social.iLike} likesMe={social.likesMe} texts={texts} /> : null}
-              <div className="mb-5 grid gap-0.5 rounded-2xl bg-sunken px-4 py-3">
+              <div className="mb-4 grid rounded-2xl bg-sunken px-4 py-2">
                 <InfoRow label={`${t.profiles.status}:`} value={profile.status || '—'} aside={score} />
                 {facts}
               </div>

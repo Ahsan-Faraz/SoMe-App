@@ -56,7 +56,7 @@ export function ProfileEditor({
 
   return (
     <>
-      <div className="mb-5 grid gap-0.5 rounded-2xl bg-sunken px-4 py-3">
+      <div className="mb-5 grid rounded-2xl bg-sunken px-4 py-2">
         <StatusField slug={owner.slug} statusId={profile.statusId} status={profile.status} statuses={lists.statuses} aside={statusAside} />
         {facts}
         {lists.builtins.visibility ? <VisibleToggle slug={owner.slug} visible={profile.visibleInSearch} /> : null}

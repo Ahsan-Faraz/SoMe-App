@@ -41,6 +41,8 @@ const solids = {
     'M9 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 20a7 7 0 0 1 14 0v1H2Zm14.5-9a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4ZM18 21h4v-1a5.5 5.5 0 0 0-6.6-5.4A8.9 8.9 0 0 1 18 20Z',
   megaphoneSolid: 'M20 4v16l-7-4H6a3 3 0 0 1-3-3v-2a3 3 0 0 1 3-3h7l7-4ZM7 17h3.2l1.3 4H8.3Z',
   starSolid: 'm12 2.5 2.9 6 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.2 1.3-6.6-4.9-4.6 6.6-.8Z',
+  // New likes (client feedback 261214: a fat plus, not the "+" character).
+  plusFat: 'M9 2.5h6V9h6.5v6H15v6.5H9V15H2.5V9H9Z',
 } as const
 
 export type IconName = keyof typeof paths | keyof typeof solids

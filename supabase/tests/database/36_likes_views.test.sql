@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(26);
+select plan(30);
 
 -- Fixtures: an own test site, so no dev data is touched.
 create temp table ids as select
@@ -79,6 +79,16 @@ select is((select count(*)::integer from public.profile_views where community_id
 set local role authenticated;
 select pg_temp.as_user(anna) from ids;
 select is((public.profile_social(pg_temp.c(), (select anna from ids)) ->> 'new_views')::integer, 1, 'one new visitor');
+select is((public.profile_social(pg_temp.c(), (select anna from ids)) ->> 'views')::integer, 1, 'all views: one, a second visit within 5 minutes is not counted');
+reset role;
+update public.profile_views set viewed_at = now() - interval '6 minutes' where community_id = pg_temp.c();
+set local role authenticated;
+select pg_temp.as_user(bert) from ids;
+select public.record_profile_view(pg_temp.c(), (select anna from ids));
+select ok(public.profile_social(pg_temp.c(), (select anna from ids)) ->> 'views' is null, 'others see no views count');
+select pg_temp.as_user(anna) from ids;
+select is((public.profile_social(pg_temp.c(), (select anna from ids)) ->> 'views')::integer, 2, 'a visit after 5 minutes counts again: all views 2');
+select is((select count(*)::integer from public.my_visitors(pg_temp.c())), 1, 'still one row in her visitors list');
 select is((select username || ':' || i_like || ':' || likes_me || ':' || is_new from public.my_visitors(pg_temp.c())), 'Test bert:true:false:true', 'her visitors: bert, she likes him, new');
 select public.mark_social_seen(pg_temp.c(), 'views');
 select is((public.profile_social(pg_temp.c(), (select anna from ids)) ->> 'new_views')::integer, 0, 'opening the list clears the new visitors');

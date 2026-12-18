@@ -2,20 +2,22 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useRef, useState, type TouchEvent } from 'react'
+import { startTransition, useEffect, useMemo, useRef, useState, type TouchEvent } from 'react'
 import { Icon } from '@/components/ui/Icon'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
 import { peopleOf, profileLayout } from '@/features/fields/schema'
-import type { Builtins, Choice, FieldDef, LayoutItem, StatusChoice } from '@/features/fields/types'
+import type { Builtins, Choice, FieldDef, LayoutItem, LikeTexts, StatusChoice } from '@/features/fields/types'
 import { t } from '@/lib/i18n'
 import { createClient } from '@/lib/supabase/browser'
 import { toAnswers, type AnswerRows, type ProfileSearch } from '../cards'
 import { filterCount } from '../filter'
 import { MAX_STARS } from '../options'
 import { toProfilePhoto, type PhotoRow } from '../photo'
+import { toSocial, type Social } from '../social'
 import { useCardPages } from '../useCardPages'
 import { ProfileActions } from './ProfileActions'
 import { InfoRow } from './InfoRow'
+import { LikeButton } from './LikeButton'
 import { Fact, ProfileAnswers } from './ProfileAnswers'
 import { ProfileImage } from './ProfileImage'
 
@@ -40,6 +42,7 @@ export function BrowseProfiles({
   builtins,
   layout,
   fields,
+  likeTexts,
 }: {
   community: string
   search: ProfileSearch
@@ -49,6 +52,7 @@ export function BrowseProfiles({
   builtins: Builtins
   layout: readonly LayoutItem[]
   fields: readonly FieldDef[]
+  likeTexts: LikeTexts
 }) {
   const router = useRouter()
   const shown = useRef(false)
@@ -57,6 +61,8 @@ export function BrowseProfiles({
   // reshuffles the list.
   const [rated, setRated] = useState<Record<string, number>>({})
   const [answers, setAnswers] = useState<Record<string, Answers>>({})
+  // Each profile's like button (client feedback 261218), loaded with its answers.
+  const [socials, setSocials] = useState<Record<string, Social | null>>({})
   const requested = useRef(new Set<string>())
   // Profiles counted as viewed here: only after a scroll down, so skipping past one is not a view
   // (client feedback 261214).
@@ -83,20 +89,24 @@ export function BrowseProfiles({
     if (!done && position >= cards.length - LOAD_AHEAD) void loadMore()
   }, [cards.length, done, loadMore, position])
 
-  // This profile's answers, and the next one's; each asked for once (a failed one again on return).
+  // This profile's answers and like button, and the next one's; each asked for once (a failed one
+  // again on return). Both calls at the same time.
   useEffect(() => {
     for (const id of [profile?.id, next?.id]) {
       if (!id || requested.current.has(id)) continue
       requested.current.add(id)
-      void createClient()
-        .rpc('profile', { p_community: search.communityId, p_user: id })
-        .then(({ data, error }) => {
-          if (error) return void requested.current.delete(id)
-          // Null when the profile can't be seen any more (hidden or blocked since the list loaded).
-          const rows = data as unknown as (AnswerRows & { photo: PhotoRow | null }) | null
-          const photoDate = rows?.photo ? toProfilePhoto(rows.photo).date : ''
-          setAnswers((loaded) => ({ ...loaded, [id]: rows ? { ...toAnswers(rows, kinds, retired), photoDate } : noAnswers }))
-        })
+      const supabase = createClient()
+      void Promise.all([
+        supabase.rpc('profile', { p_community: search.communityId, p_user: id }),
+        supabase.rpc('profile_social', { p_community: search.communityId, p_user: id }),
+      ]).then(([{ data, error }, social]) => {
+        if (error || social.error) return void requested.current.delete(id)
+        // Null when the profile can't be seen any more (hidden or blocked since the list loaded).
+        const rows = data as unknown as (AnswerRows & { photo: PhotoRow | null }) | null
+        const photoDate = rows?.photo ? toProfilePhoto(rows.photo).date : ''
+        setAnswers((loaded) => ({ ...loaded, [id]: rows ? { ...toAnswers(rows, kinds, retired), photoDate } : noAnswers }))
+        setSocials((loaded) => ({ ...loaded, [id]: toSocial(social.data) }))
+      })
     }
   }, [kinds, retired, next?.id, profile?.id, search.communityId])
 
@@ -144,6 +154,15 @@ export function BrowseProfiles({
   const current = profile ? (rated[profile.id] ?? profile.stars) : 0
   const status = profile ? statuses.find((choice) => choice.id === profile.statusId) : undefined
   const answered = profile ? (answers[profile.id] ?? noAnswers) : noAnswers
+  const social = profile ? socials[profile.id] : undefined
+
+  // Saved from the phone, not the server action: that would reload the whole swipe screen.
+  async function saveLike(id: string, like: boolean) {
+    const { data, error } = await createClient().rpc('set_like', { p_community: search.communityId, p_user: id, p_like: like })
+    if (error) return { error: t.likes.failed }
+    const saved = toSocial(data)
+    startTransition(() => setSocials((loaded) => ({ ...loaded, [id]: saved })))
+  }
 
   return (
     <div className="flex h-app w-full flex-col bg-canvas">
@@ -170,8 +189,8 @@ export function BrowseProfiles({
             onTouchEnd={onTouchEnd}
             onScroll={(event) => countView(profile.id, event.currentTarget.scrollTop)}
           >
-            <div className="mx-auto w-full max-w-2xl px-5 pt-4 pb-8 sm:px-8">
-              <div className="mb-4 flex items-center gap-2">
+            <div className="mx-auto w-full max-w-2xl px-5 pt-1 pb-8 sm:px-8">
+              <div className="flex items-center gap-2">
                 <h2 className="min-w-0 truncate text-[20px] font-bold">{profile.username}</h2>
                 <span className="shrink-0 text-[17px]">{profile.ages.join(' / ')}</span>
                 <span className="flex-1 text-right text-[13px] text-muted tabular-nums">{t.browse.position(position + 1, cards.length)}</span>
@@ -179,14 +198,28 @@ export function BrowseProfiles({
                   href={`/${community}/profiles/${profile.id}/notes?back=${encodeURIComponent(self)}`}
                   aria-label={t.profiles.notes}
                   title={t.profiles.notes}
-                  className="grid size-11 shrink-0 place-items-center rounded-full text-ink hover:bg-hover"
+                  className="-mr-2 grid size-10 shrink-0 place-items-center rounded-full text-ink hover:bg-hover"
                 >
                   <Icon name="star" className="size-6" />
                 </Link>
               </div>
+              {social ? (
+                <LikeButton
+                  key={profile.id}
+                  community={community}
+                  userId={profile.id}
+                  iLike={social.iLike}
+                  likesMe={social.likesMe}
+                  texts={likeTexts}
+                  save={(like) => saveLike(profile.id, like)}
+                />
+              ) : social === undefined ? (
+                // The same height while it loads, so the profile does not jump.
+                <div className="mb-2 h-9" />
+              ) : null}
               <ProfileAnswers
                 top={
-                  <div className="mb-5 rounded-2xl bg-sunken px-4 py-3">
+                  <div className="mb-3 rounded-2xl bg-sunken px-4 py-1.5">
                     <InfoRow
                       label={`${t.profiles.status}:`}
                       value={profile.status || '—'}

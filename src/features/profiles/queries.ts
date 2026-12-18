@@ -60,21 +60,22 @@ export async function getProfileSocial(communityId: string, userId: string): Pro
 }
 
 // Your likes list and your latest 30 visitors (client feedback 261214), newest first.
-export type SocialRow = { id: string; username: string; icon: string | null; at: string; iLike: boolean; likesMe: boolean }
+// isNew: since you last opened that list.
+export type SocialRow = { id: string; username: string; icon: string | null; at: string; iLike: boolean; likesMe: boolean; isNew: boolean }
 
 export async function listMyLikes(communityId: string): Promise<SocialRow[]> {
   const supabase = await createClient()
   const { data, error } = await supabase.rpc('my_likes', { p_community: communityId })
   if (error) throw error
   // Everyone here likes you; "Match!" when you like them back.
-  return data.map((row) => ({ id: row.user_id, username: row.username, icon: row.icon ? profilePhotoUrl(row.icon) : null, at: formatStamp(row.liked_at), iLike: row.match, likesMe: true }))
+  return data.map((row) => ({ id: row.user_id, username: row.username, icon: row.icon ? profilePhotoUrl(row.icon) : null, at: formatStamp(row.liked_at), iLike: row.match, likesMe: true, isNew: row.is_new }))
 }
 
 export async function listMyVisitors(communityId: string): Promise<SocialRow[]> {
   const supabase = await createClient()
   const { data, error } = await supabase.rpc('my_visitors', { p_community: communityId })
   if (error) throw error
-  return data.map((row) => ({ id: row.user_id, username: row.username, icon: row.icon ? profilePhotoUrl(row.icon) : null, at: formatStamp(row.viewed_at), iLike: row.i_like, likesMe: row.likes_me }))
+  return data.map((row) => ({ id: row.user_id, username: row.username, icon: row.icon ? profilePhotoUrl(row.icon) : null, at: formatStamp(row.viewed_at), iLike: row.i_like, likesMe: row.likes_me, isNew: row.is_new }))
 }
 
 // A5 and A27: the first page through your saved filter, and that filter (both in one round trip).
