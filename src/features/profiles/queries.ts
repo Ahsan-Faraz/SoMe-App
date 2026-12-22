@@ -97,6 +97,14 @@ export async function searchProfiles(slug: string): Promise<ProfileSearch | null
   return { communityId: community.id, cards: cards.data.map((row) => toCard(row, labels)), filter: fromSaved(filter.data), labels }
 }
 
+// A27: how many profiles your saved filter finds, for "1 of 100" (client feedback 261223).
+export async function countProfiles(communityId: string): Promise<number> {
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc('count_profiles', { p_community: communityId })
+  if (error) throw error
+  return data
+}
+
 // G1: your saved filter, to edit.
 export async function getSearchFilter(slug: string): Promise<ProfileFilter> {
   const community = await getCommunity(slug)

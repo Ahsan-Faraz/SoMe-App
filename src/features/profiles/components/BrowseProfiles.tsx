@@ -45,6 +45,7 @@ type Place = { id: string; index: number; filter: string }
 export function BrowseProfiles({
   community,
   search,
+  total,
   statuses,
   substatuses,
   builtins,
@@ -54,6 +55,8 @@ export function BrowseProfiles({
 }: {
   community: string
   search: ProfileSearch
+  // Everyone the filter finds, also those not loaded yet.
+  total: number
   // The community's profile builder (active fields only).
   statuses: readonly StatusChoice[]
   substatuses: readonly Choice[]
@@ -92,6 +95,8 @@ export function BrowseProfiles({
     if (!card || gone.has(card.id) || cards.some((item) => item.id === card.id)) return cards
     return [...cards.slice(0, at.index), card, ...cards.slice(at.index)]
   }, [at, cards, gone])
+  // The cards load a page at a time, so their number is the total only once all are here (client feedback 261223).
+  const count = done ? list.length : Math.max(total, list.length)
   const last = Math.max(list.length - 1, 0)
   const found = at.card ? list.findIndex((item) => item.id === at.card?.id) : -1
   const position = found >= 0 ? found : Math.min(at.index, last)
@@ -261,7 +266,7 @@ export function BrowseProfiles({
               <div className="flex h-9 items-center gap-2">
                 <h2 className="min-w-0 truncate text-[20px] font-bold">{profile.username}</h2>
                 <span className="shrink-0 text-[17px]">{profile.ages.join(' / ')}</span>
-                <span className="flex-1 text-right text-[13px] text-muted tabular-nums">{t.browse.position(position + 1, list.length)}</span>
+                <span className="flex-1 text-right text-[13px] text-muted tabular-nums">{t.browse.position(position + 1, count)}</span>
                 <Link
                   href={`/${community}/profiles/${profile.id}/notes?back=${encodeURIComponent(self)}`}
                   aria-label={t.profiles.notes}
