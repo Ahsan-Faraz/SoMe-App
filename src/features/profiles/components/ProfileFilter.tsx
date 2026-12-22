@@ -157,13 +157,13 @@ export function ProfileFilterForm({
             </select>
           </FilterSection>
           <FilterSection label={likeTexts.likedMe}>
-            <YesNoFilter value={filter.likedMe} onChange={set('likedMe')} />
+            <YesNoFilter label={likeTexts.likedMe} value={filter.likedMe} onChange={set('likedMe')} />
           </FilterSection>
           <FilterSection label={likeTexts.iLiked}>
-            <YesNoFilter value={filter.iLiked} onChange={set('iLiked')} />
+            <YesNoFilter label={likeTexts.iLiked} value={filter.iLiked} onChange={set('iLiked')} />
           </FilterSection>
           <FilterSection label={likeTexts.matchList}>
-            <YesNoFilter value={filter.match} onChange={set('match')} />
+            <YesNoFilter label={likeTexts.matchList} value={filter.match} onChange={set('match')} />
           </FilterSection>
           <FilterSection label={t.profiles.memberSinceDays}>
             <NumberRange
@@ -214,20 +214,15 @@ export function ProfileFilterForm({
   )
 }
 
-// Not set, yes or no: one is always chosen.
-function YesNoFilter({ value, onChange }: { value: YesNo; onChange: (value: YesNo) => void }) {
-  const names: Record<YesNo, string> = { '': t.profiles.notSet, yes: t.profiles.yes, no: t.profiles.no }
-  const options: YesNo[] = ['', 'yes', 'no']
+// Not set, yes or no, as a drop-down like Last activity (client feedback 261222: with chips, the blue
+// "Not set" stood out too much).
+function YesNoFilter({ label, value, onChange }: { label: string; value: YesNo; onChange: (value: YesNo) => void }) {
   return (
-    <ChipSelect
-      options={options}
-      value={[value]}
-      onChange={(next) => {
-        const added = options.find((option) => option !== value && next.includes(option))
-        if (added !== undefined) onChange(added)
-      }}
-      format={(option) => names[option as YesNo]}
-    />
+    <select value={value} onChange={(event) => onChange(event.target.value as YesNo)} aria-label={label} className={filterInput}>
+      <option value="">{t.profiles.notSet}</option>
+      <option value="yes">{t.profiles.yes}</option>
+      <option value="no">{t.profiles.no}</option>
+    </select>
   )
 }
 

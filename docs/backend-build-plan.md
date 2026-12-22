@@ -721,3 +721,4 @@ Built with: migration `20261203120000_community_admin_by_email.sql` (only adds: 
 - **Added to a group (261220):** `add_group_member` sets the read mark to the newest post, so the group looks read and opens at the end; the history stays readable. People added before this keep their old mark until they open the group.
 - **NOT filter (261220):** press and hold (or right click) a choice in Status, Looking for, District and the choice fields: red, saved as `statuses_not`, `looking_for_not`, `districts_not`, `options_not`. Someone without an answer stays in the result. Not on yes/no fields. `useHold.ts`, `not-choice.ts`.
 - **Migration `20261220130000_not_filter_group_read.sql`:** live-safe, on dev only, with the other three before the code. Database test 39.
+- **Like filters as drop-downs (261222):** Liked me, I liked and Match look like Last activity; the blue "Not set" chips stood out too much. No database change.
