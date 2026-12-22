@@ -1846,6 +1846,7 @@ export type Database = {
           unread: number
         }[]
       }
+      count_profiles: { Args: { p_community: string }; Returns: number }
       create_album: {
         Args: { p_community: string; p_name: string }
         Returns: string

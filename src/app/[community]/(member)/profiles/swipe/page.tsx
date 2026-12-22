@@ -6,7 +6,7 @@ import { getCommunity } from '@/features/communities/queries'
 import { getProfileSchema } from '@/features/fields/queries'
 import { BrowseProfiles } from '@/features/profiles/components/BrowseProfiles'
 import { filterKey } from '@/features/profiles/filter'
-import { searchProfiles } from '@/features/profiles/queries'
+import { countProfiles, searchProfiles } from '@/features/profiles/queries'
 
 // A27: browse profiles one at a time ("swipe interface").
 export default function SwipePage(props: PageProps<'/[community]/profiles/swipe'>) {
@@ -23,7 +23,7 @@ async function SwipeContent({ params }: PageProps<'/[community]/profiles/swipe'>
   if (!viewer || !info) redirect(`/${community}/login`)
   if (viewer.role === 'pending') redirect(`/${community}/pending`)
 
-  const [search, schema] = await Promise.all([searchProfiles(community), getProfileSchema(info.id)])
+  const [search, total, schema] = await Promise.all([searchProfiles(community), countProfiles(info.id), getProfileSchema(info.id)])
   if (!search) redirect(`/${community}/login`)
 
   return (
@@ -32,6 +32,7 @@ async function SwipeContent({ params }: PageProps<'/[community]/profiles/swipe'>
       key={filterKey(search.filter)}
       community={community}
       search={search}
+      total={total}
       statuses={schema.statuses}
       substatuses={schema.substatuses}
       builtins={schema.builtins}
