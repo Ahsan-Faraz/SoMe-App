@@ -35,7 +35,7 @@ async function CalendarContent({ params, searchParams }: PageProps<'/[community]
   const asked = first(query.m)
   const month = isMonth(asked) ? asked : today.slice(0, 7)
   const askedDay = Number(first(query.d))
-  const day = Number.isInteger(askedDay) && askedDay >= 1 && askedDay <= 31 ? askedDay : month === today.slice(0, 7) ? Number(today.slice(8)) : 1
+  const day = Number.isInteger(askedDay) && askedDay >= 1 && askedDay <= 31 ? askedDay : month === today.slice(0, 7) ? Number(today.slice(8)) : null
 
   const [chat, info, initial] = await Promise.all([getChatHeader(community, chatId), getCommunity(community), getCalendarMonth(community, chatId, month)])
   if (!chat || !info || chat.kind !== 'group' || !chat.calendar) notFound()
@@ -58,7 +58,7 @@ async function CalendarContent({ params, searchParams }: PageProps<'/[community]
         }
       />
       {/* Keyed by where it opens: back from an event in another month opens on that month. */}
-      <CalendarBoard key={`${month}-${day}`} community={community} communityId={info.id} chatId={chat.id} initial={initial} day={day} base={base} isAdmin={isAdmin} />
+      <CalendarBoard key={`${month}-${day}`} community={community} communityId={info.id} chatId={chat.id} initial={initial} day={day} today={today} base={base} isAdmin={isAdmin} />
     </div>
   )
 }

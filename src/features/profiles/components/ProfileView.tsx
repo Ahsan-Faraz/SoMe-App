@@ -9,7 +9,6 @@ import type { Owner } from '../photo'
 import type { Social } from '../social'
 import type { Profile } from '../types'
 import { InfoRow } from './InfoRow'
-import { LikeButton } from './LikeButton'
 import { LinkedProfiles } from './LinkedProfiles'
 import { Fact, ProfileAnswers, type BuiltinNodes } from './ProfileAnswers'
 import { ProfileEditor } from './ProfileEditor'
@@ -18,8 +17,8 @@ import { OwnSocialRows } from './OwnSocialRows'
 
 // A3/B1: one column, in the community's order (the profile builder's "Profile order"), with photos
 // full width at their place. At the top, kept low so the main picture comes soon (client feedback
-// 261214): the like button (someone else's profile), then Status with the Score, Last activity,
-// Likes, and on your own profile Views. "Member since" is at the end.
+// 261214): Status with the Score, Last activity, and on your own profile Likes and Views (nobody else
+// sees how many likes you have, 261219). "Member since" is at the end.
 export function ProfileView({
   community,
   communityId,
@@ -42,7 +41,7 @@ export function ProfileView({
   here: string
   // A21/A22: the scope's application and member data, under the usual profile.
   admin?: ReactNode
-  // The like line (client feedback 261214); null = none (an applicant, a block, the admin screens).
+  // Your own likes and views (client feedback 261214); not shown on someone else's profile.
   social?: Social | null
 }) {
   const owner: Owner | null = profile.own ? { slug: community, communityId, userId: profile.id } : null
@@ -51,16 +50,13 @@ export function ProfileView({
   // The image loads first when it is at the top of the profile (it is then the largest paint).
   const imageFirst = layout.main[0]?.type === 'builtin' && layout.main[0].key === 'photo'
 
-  const texts = schema.likeTexts
   // The Score sits on the Status line when the community shows it.
   const score = schema.builtins.score ? <InfoRow label={`${t.profiles.scoreShort}:`} value={profile.score} /> : null
   const facts = (
     <>
       <InfoRow label={`${t.profiles.latestLogin}:`} value={profile.lastLogin || '—'} />
       {social && owner ? (
-        <OwnSocialRows community={community} communityId={communityId} userId={profile.id} initial={social} texts={texts} />
-      ) : social ? (
-        <InfoRow label={texts.likes} value={social.likes} />
+        <OwnSocialRows community={community} communityId={communityId} userId={profile.id} initial={social} texts={schema.likeTexts} />
       ) : null}
     </>
   )
@@ -85,13 +81,10 @@ export function ProfileView({
       ) : (
         <ProfileAnswers
           top={
-            <>
-              {social ? <LikeButton community={community} userId={profile.id} iLike={social.iLike} likesMe={social.likesMe} texts={texts} /> : null}
-              <div className="mb-4 grid rounded-2xl bg-sunken px-4 py-2">
-                <InfoRow label={`${t.profiles.status}:`} value={profile.status || '—'} aside={score} />
-                {facts}
-              </div>
-            </>
+            <div className="mb-4 grid rounded-2xl bg-sunken px-4 py-2">
+              <InfoRow label={`${t.profiles.status}:`} value={profile.status || '—'} aside={score} />
+              {facts}
+            </div>
           }
           layout={layout}
           nodes={nodes}

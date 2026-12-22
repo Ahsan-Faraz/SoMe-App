@@ -18,6 +18,7 @@ export const FIELD_TEXT_MAX = 32000 // profile answers, info post bodies, privat
 export const SHORT_TEXT_MAX = 200 // a short text answer when its field sets no limit (save_profile)
 
 // The community start page (save_community_start)
+export const LEGAL_TEXT_MAX = 30000 // communities.terms_text, privacy_text
 export const START_TITLE_MAX = 120
 export const START_SUBTITLE_MAX = 200 // communities.headline
 export const START_PARAGRAPHS_MAX = 10 // communities.about

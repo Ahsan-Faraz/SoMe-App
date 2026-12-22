@@ -6,6 +6,7 @@ import { GrowingTextarea } from '@/components/ui/GrowingTextarea'
 import type { StatusChoice } from '@/features/fields/types'
 import { setMemberStatusAction } from '@/features/profiles/actions'
 import { t } from '@/lib/i18n'
+import { markDecided } from '../decided'
 import { saveMember } from '../save'
 import { wholeNumber } from '../numbers'
 import { REAL_NAMES, type MemberRecord, type RosterEdit, type Scope } from '../types'
@@ -201,8 +202,9 @@ export function ApproveButton({ community, scope, seed }: { community: string; s
         onClick={() =>
           startTransition(async () => {
             const failed = await saveMember(community, scope, record, { approved: true })
-            if (failed) setError(failed)
-            else setDone(true)
+            if (failed) return setError(failed)
+            markDecided(record.applicationId)
+            setDone(true)
           })
         }
       >

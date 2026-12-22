@@ -12,14 +12,16 @@ import type { PickedPhoto } from '@/features/albums/types'
 import type { UploadedPhoto } from '@/features/profiles/photo'
 import { useDraft } from '@/lib/drafts'
 import { formatPostTime } from '@/lib/format'
+import { withBack } from '@/lib/back'
 import { t } from '@/lib/i18n'
-import { MESSAGE_MAX } from '@/lib/limits'
+import { IMAGE_THUMB_PX, MESSAGE_MAX } from '@/lib/limits'
 import { photoLabel, photoLabelClass } from '@/lib/photo-label'
 import { createClient } from '@/lib/supabase/browser'
 import { deleteMessageAction, notifyApplicantAction } from '../actions'
 import { signPaths, withThumbnails } from '../images'
 import { CATCH_UP_LIMIT, isMessageRow, MESSAGE_PAGE, mergeMessages, newestSeq, pickReaction, toMessage, toReactions, type MessageRow } from '../messages'
 import type { ChatMessage, ChatRules } from '../types'
+import { readHere } from '../read-here'
 import { useStickToBottom } from '../useStickToBottom'
 import { MessageText } from './MessageText'
 import type { ReactionDetail } from './PostSheet'
@@ -29,6 +31,8 @@ const PictureSheet = dynamic(() => import('./PictureSheet').then((mod) => mod.Pi
 const ImageViewer = dynamic(() => import('./ImageViewer').then((mod) => mod.ImageViewer), { ssr: false })
 
 const LONG_PRESS_MS = 450
+// An open chat saves what is read at most this often while posts come in (one small update).
+const MARK_READ_MS = 1500
 // Older messages start loading this close to the top (about two phone screens), so scrolling up
 // rarely reaches the top before they are there.
 const OLDER_AT_PX = 1500
@@ -36,6 +40,16 @@ const OLDER_AT_PX = 1500
 const NEAR_BOTTOM_PX = 150
 // A picture in the chat is at most this tall; it keeps its own shape (no cropping).
 const IMAGE_MAX_HEIGHT_PX = 320
+
+// A picture's place on screen, kept free before the picture itself is there: the size its thumbnail
+// will have (resizeImage), from the size saved with the photo. Without it a picture had no height until
+// it loaded and then pushed the posts below it down, so long chats jumped (client feedback 261219).
+// undefined: no saved size (a picture still being sent); it then shows at its own size.
+function pictureSize(photo: ChatMessage['photo']): { width: number; aspectRatio: string } | undefined {
+  if (!photo?.width || !photo.height) return undefined
+  const scale = Math.min(1, IMAGE_THUMB_PX / Math.max(photo.width, photo.height))
+  return { width: Math.max(1, Math.round(photo.width * scale)), aspectRatio: `${photo.width} / ${photo.height}` }
+}
 // An empty new DM looks this often for the DM the other person may have made (one indexed lookup).
 const NEW_DM_CHECK_MS = 3000
 
@@ -79,6 +93,7 @@ export function ChatThread({
   notifyApplicant = false,
   rules,
   backHref,
+  openedFrom,
 }: {
   community: string
   communityId: string
@@ -98,8 +113,13 @@ export function ChatThread({
   notifyApplicant?: boolean // a community admin in a DM: the other person may be an applicant to email
   rules: ChatRules
   backHref: string
+  openedFrom?: string // a new DM opened from a profile: the saved DM's Back still returns there
 }) {
   const router = useRouter()
+  const chatHref = useCallback(
+    (id: string) => (openedFrom ? withBack(`/${community}/chats/${id}`, openedFrom) : `/${community}/chats/${id}`),
+    [community, openedFrom],
+  )
   const [items, setItems] = useState(initial)
   const [older, setOlder] = useState(hasOlder)
   // Many unread: the page starts at the first unread message and newer ones load on scroll down.
@@ -131,7 +151,7 @@ export function ChatThread({
   const blocked = blockedHere ?? blockedOnServer
   const scroller = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLOListElement>(null)
-  useStickToBottom(scroller, list, NEAR_BOTTOM_PX, () => !newerNow.current, firstUnread === null)
+  const stick = useStickToBottom(scroller, list, NEAR_BOTTOM_PX, () => !newerNow.current, firstUnread === null)
   const input = useRef<HTMLTextAreaElement>(null)
   const latest = useRef(items) // the messages on screen, for callbacks that outlive a render
   const anchor = useRef<Anchor>(firstUnread === null ? 'bottom' : { seq: firstUnread })
@@ -162,6 +182,7 @@ export function ChatThread({
     anchor.current = null
     if (!element || mode === null) return
     if (mode === 'bottom') {
+      stick(true)
       element.scrollTop = element.scrollHeight
       // Pictures and link previews may still change the height: settle once they are drawn.
       const frame = requestAnimationFrame(() => (element.scrollTop = element.scrollHeight))
@@ -173,11 +194,13 @@ export function ChatThread({
       if (!first) return
       const top = first.getBoundingClientRect().top - element.getBoundingClientRect().top + element.scrollTop
       // Everything new already fits on the screen: stay at the newest message.
-      if (top < element.scrollTop) element.scrollTop = top - UNREAD_GAP_PX
+      const above = top < element.scrollTop
+      if (above) element.scrollTop = top - UNREAD_GAP_PX
+      stick(!above)
       return
     }
     element.scrollTop = element.scrollHeight - mode
-  }, [items])
+  }, [items, stick])
 
   const nearBottom = () => {
     const element = scroller.current
@@ -206,7 +229,8 @@ export function ChatThread({
         return
       }
       const incoming = await toMessages(rows)
-      const first = back ? (incoming.find((message) => message.seq !== null && !message.mine)?.seq ?? null) : null
+      // The oldest of them by someone else (the rows come newest first).
+      const first = back ? (incoming.findLast((message) => message.seq !== null && !message.mine)?.seq ?? null) : null
       if (nearBottom()) anchor.current = first === null ? 'bottom' : { seq: first }
       setItems((current) => mergeMessages(current, incoming))
     },
@@ -239,7 +263,10 @@ export function ChatThread({
   const markRead = useCallback(async () => {
     const shown = newestSeq(latest.current)
     const seq = newerNow.current ? shown : Math.max(shown, gone.current)
-    if (!chatId || seq <= readUpTo.current) return
+    if (!chatId) return
+    const newest = newerNow.current ? undefined : latest.current.findLast((message) => message.seq !== null)
+    if (newest) readHere(chatId, newest.createdAt)
+    if (seq <= readUpTo.current) return
     readUpTo.current = seq
     await createClient().rpc('mark_read', { p_community: communityId, p_chat: chatId, p_seq: seq })
   }, [chatId, communityId])
@@ -316,6 +343,24 @@ export function ChatThread({
     }
   }, [chatId, markRead, router])
 
+  // Posts that come in while you are in the chat are read (client feedback 261220: the list still
+  // showed them as new when you came back). Not while the app is in the background.
+  const readTimer = useRef<number | null>(null)
+  useEffect(() => {
+    if (!chatId || readTimer.current !== null) return
+    readTimer.current = window.setTimeout(() => {
+      readTimer.current = null
+      if (document.visibilityState === 'visible') void markRead()
+    }, MARK_READ_MS)
+  }, [chatId, items, markRead])
+  useEffect(
+    () => () => {
+      if (readTimer.current !== null) window.clearTimeout(readTimer.current)
+      readTimer.current = null
+    },
+    [],
+  )
+
   // A new DM has no channel yet: the other person's first message makes the DM. Look for it while the
   // screen shows (every few seconds, and at once when the app comes back), then open it. Not once a
   // post is on screen here: sending opens the DM itself.
@@ -328,7 +373,7 @@ export function ChatThread({
       const { data } = await supabase.rpc('find_dm', { p_community: communityId, p_user: dmUserId })
       if (!data || done || latest.current.length > 0) return
       done = true
-      router.replace(`/${community}/chats/${data}`)
+      router.replace(chatHref(data))
     }
     const onBack = () => void look()
     const timer = setInterval(onBack, NEW_DM_CHECK_MS)
@@ -340,7 +385,7 @@ export function ChatThread({
       document.removeEventListener('visibilitychange', onBack)
       window.removeEventListener('online', onBack)
     }
-  }, [chatId, dmUserId, communityId, community, router])
+  }, [chatId, dmUserId, communityId, chatHref, router])
 
   // The page before the oldest message on screen, kept in place: the view stays where it was.
   const loadOlder = useCallback(async () => {
@@ -357,7 +402,9 @@ export function ChatThread({
     loadingOlder.current = false
     const element = scroller.current
     anchor.current = element ? element.scrollHeight - element.scrollTop : null
-    setItems((current) => mergeMessages(current, page))
+    // A new list also when nothing older came: the place is put back once the "loading" line above is
+    // gone, and not kept for a later message (261219).
+    setItems((current) => (page.length === 0 ? [...current] : mergeMessages(current, page)))
     setOlder(rows.length === MESSAGE_PAGE)
   }, [chatId, communityId, older, toMessages])
 
@@ -460,7 +507,7 @@ export function ChatThread({
       const ask = () => (askNotify.current = true)
       notifyApplicantAction(community, target).then((answer) => (answer.done ? undefined : ask()), ask)
     }
-    if (!chatId) router.replace(`/${community}/chats/${target}`)
+    if (!chatId) router.replace(chatHref(target))
   }
 
   // A new post on screen (sending), then saved.
@@ -708,18 +755,13 @@ export function ChatThread({
                           src={message.imageSrc}
                           alt={message.verified ? t.chats.takenInApp : t.chats.picture}
                           draggable={false}
-                          width={message.photo?.width ?? undefined}
-                          height={message.photo?.height ?? undefined}
                           loading="lazy"
                           decoding="async"
-                          style={{ maxHeight: IMAGE_MAX_HEIGHT_PX }}
-                          className={`h-auto w-auto max-w-full object-contain ${message.state === 'sent' ? '' : 'opacity-60'}`}
+                          style={{ maxHeight: IMAGE_MAX_HEIGHT_PX, ...pictureSize(message.photo) }}
+                          className={`block h-auto max-w-full object-contain ${message.state === 'sent' ? '' : 'opacity-60'}`}
                         />
                       ) : (
-                        <span
-                          className="block w-64 max-w-full"
-                          style={{ aspectRatio: message.photo?.width && message.photo.height ? `${message.photo.width} / ${message.photo.height}` : '4 / 3', maxHeight: IMAGE_MAX_HEIGHT_PX }}
-                        />
+                        <span className="block max-w-full" style={pictureSize(message.photo) ?? { width: IMAGE_THUMB_PX, aspectRatio: '4 / 3' }} />
                       )}
                     </button>
                     <figcaption className={`mt-1 text-[13px] ${photoLabelClass(message.verified)}`}>{photoLabel(message.verified, message.photoDate)}</figcaption>

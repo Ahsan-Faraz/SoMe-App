@@ -3,10 +3,10 @@
 import { updateTag } from 'next/cache'
 import { isBool, isRecord } from '@/lib/guards'
 import { t } from '@/lib/i18n'
-import { START_ABOUT_MAX, START_PARAGRAPHS_MAX, START_SUBTITLE_MAX, START_TITLE_MAX } from '@/lib/limits'
+import { LEGAL_TEXT_MAX, START_ABOUT_MAX, START_PARAGRAPHS_MAX, START_SUBTITLE_MAX, START_TITLE_MAX } from '@/lib/limits'
 import { deleteStartImage } from '@/lib/supabase/private-files'
 import { createClient } from '@/lib/supabase/server'
-import { communityTag, getCommunity } from './queries'
+import { communityTag, getCommunity, type LegalTexts } from './queries'
 import { COLOR_SCHEMES, type ColorScheme } from './types'
 
 export type SettingsResult = { error: string } | undefined
@@ -114,6 +114,19 @@ export async function saveCommunityStartAction(slug: string, start: CommunitySta
   })
   if (error) return { error: error.code === '42501' ? t.settings.notAllowed : error.code === '22001' ? t.settings.startTooLong : t.common.error }
   for (const path of data ?? []) deleteStartImage(path)
+  updateTag(communityTag(community))
+}
+
+// The community's own terms of use and privacy terms (client feedback 261219); '' = the default page.
+// The database gives a changed privacy text a new version to agree to at sign-up.
+export async function saveLegalTextsAction(slug: string, texts: LegalTexts): Promise<SettingsResult> {
+  if (!isRecord(texts) || typeof texts.terms !== 'string' || typeof texts.privacy !== 'string') return { error: t.settings.invalid }
+  if (texts.terms.length > LEGAL_TEXT_MAX || texts.privacy.length > LEGAL_TEXT_MAX) return { error: t.legal.tooLong }
+  const community = await getCommunity(slug)
+  if (!community) return { error: t.common.error }
+
+  const { error } = await (await createClient()).rpc('save_legal_texts', { p_community: community.id, p_terms: texts.terms, p_privacy: texts.privacy })
+  if (error) return { error: error.code === '42501' ? t.settings.notAllowed : error.code === '22001' ? t.legal.tooLong : t.common.error }
   updateTag(communityTag(community))
 }
 

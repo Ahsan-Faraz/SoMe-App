@@ -24,6 +24,7 @@ export function CalendarBoard({
   chatId,
   initial,
   day: initialDay,
+  today,
   base,
   isAdmin,
 }: {
@@ -31,7 +32,8 @@ export function CalendarBoard({
   communityId: string
   chatId: string
   initial: CalMonth
-  day: number // the day picked first, in the initial month
+  day: number | null // the day picked first, in the initial month
+  today: string // YYYY-MM-DD, in the community's zone
   base: string
   isAdmin: boolean
 }) {
@@ -94,23 +96,24 @@ export function CalendarBoard({
   }
 
   const count = new Date(year, month + 1, 0).getDate()
-  const safeDay = Math.min(day, count)
-  const selected = iso(year, month, safeDay)
+  const selected = day === null ? null : iso(year, month, Math.min(day, count))
   const marked = new Set((events ?? []).map((event) => event.date))
   const listed = (events ?? []).filter((event) => event.date === selected)
   const lead = (new Date(year, month, 1).getDay() + 6) % 7
   const cells = [...Array(lead).fill(null), ...Array.from({ length: count }, (_, index) => index + 1)]
 
-  function shiftMonth(by: number) {
-    const next = new Date(year, month + by, 1)
+  // Today is picked in its own month only; another month opens with no day picked (client feedback 261219).
+  function show(toYear: number, toMonth: number) {
+    const next = new Date(toYear, toMonth, 1)
     setCursor({ year: next.getFullYear(), month: next.getMonth() })
+    setDay(monthKey(next.getFullYear(), next.getMonth()) === today.slice(0, 7) ? Number(today.slice(8)) : null)
   }
 
   return (
     <div className="px-4 pt-5 pb-10 sm:px-8">
       <div className="grid max-w-md grid-cols-2 gap-2">
-        <Stepper label={monthName.format(new Date(year, month, 1))} onPrev={() => shiftMonth(-1)} onNext={() => shiftMonth(1)} prevLabel={t.calendar.monthPrev} nextLabel={t.calendar.monthNext} />
-        <Stepper label={String(year)} onPrev={() => setCursor({ year: year - 1, month })} onNext={() => setCursor({ year: year + 1, month })} prevLabel={t.calendar.yearPrev} nextLabel={t.calendar.yearNext} />
+        <Stepper label={monthName.format(new Date(year, month, 1))} onPrev={() => show(year, month - 1)} onNext={() => show(year, month + 1)} prevLabel={t.calendar.monthPrev} nextLabel={t.calendar.monthNext} />
+        <Stepper label={String(year)} onPrev={() => show(year - 1, month)} onNext={() => show(year + 1, month)} prevLabel={t.calendar.yearPrev} nextLabel={t.calendar.yearNext} />
       </div>
       <div className="mt-5 grid grid-cols-7 gap-1 text-center">
         {cells.map((value, index) => {
@@ -133,13 +136,13 @@ export function CalendarBoard({
           )
         })}
       </div>
-      <h2 className="mt-6 border-t border-line pt-5 text-[20px] font-bold">{dayHeading.format(new Date(year, month, safeDay))}</h2>
+      <h2 className="mt-6 border-t border-line pt-5 text-[20px] font-bold">{selected === null ? t.calendar.pickDay : dayHeading.format(new Date(year, month, Math.min(day ?? 1, count)))}</h2>
       {error ? (
         <p role="alert" className="mt-3 text-[15px] text-danger">
           {error}
         </p>
       ) : null}
-      {events === undefined ? null : listed.length === 0 ? <p className="mt-3 text-[16px] text-muted">{t.calendar.empty}</p> : null}
+      {events === undefined || selected === null ? null : listed.length === 0 ? <p className="mt-3 text-[16px] text-muted">{t.calendar.empty}</p> : null}
       <ul className="mt-2 divide-y divide-line">
         {listed.map((event) => (
           <li key={event.id} className="flex items-start gap-3 py-4">

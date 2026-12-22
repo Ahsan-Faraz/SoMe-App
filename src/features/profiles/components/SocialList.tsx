@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Avatar } from '@/components/ui/Avatar'
 import { Icon } from '@/components/ui/Icon'
 import type { LikeTexts } from '@/features/fields/types'
+import { newRowsKey, openedKey } from '../new-rows'
 import type { SocialRow } from '../queries'
 
 // Your likes list or your visitors list (client feedback 261214), newest first: icon, username, date
@@ -13,10 +14,11 @@ import type { SocialRow } from '../queries'
 //
 // New rows have a grey background (261218). Opening the list marks them seen (MarkSeen), so the
 // server says "not new" from then on: the list notes which rows were new when you open a profile from
-// it, shows them grey again when you come back, and forgets them when you leave the list any other way.
+// it, shows them grey again when you come back, and forgets them when you leave the list any other way
+// or your own profile shows (OwnSocialRows).
 export function SocialList({ community, kind, rows, self, texts, empty }: { community: string; kind: 'likes' | 'views'; rows: SocialRow[]; self: string; texts: LikeTexts; empty: string }) {
-  const key = `social-new:${community}:${kind}` // the rows that were new, while you look at their profiles
-  const opened = `${key}:opened` // when you last tapped a row to open a profile
+  const key = newRowsKey(community, kind) // the rows that were new, while you look at their profiles
+  const opened = openedKey(community, kind) // when you last tapped a row to open a profile
   const visible = useRef(false)
   const [kept, setKept] = useState<string[]>([])
 

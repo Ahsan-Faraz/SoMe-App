@@ -35,8 +35,8 @@ set local role authenticated;
 
 select pg_temp.as_user(bert) from ids;
 select is(public.set_like(pg_temp.c(), (select anna from ids), true) - 'likes', '{"i_like": true, "likes_me": false}', 'bert likes anna');
-select is((public.profile_social(pg_temp.c(), (select anna from ids)) ->> 'likes')::integer, 1, 'anna has one like');
-select is(public.set_like(pg_temp.c(), (select anna from ids), true) ->> 'likes', '1', 'liking twice keeps one like');
+select is(public.profile_social(pg_temp.c(), (select anna from ids)) ? 'likes', false, 'nobody else sees how many likes anna has');
+select is(public.set_like(pg_temp.c(), (select anna from ids), true), '{"i_like": true, "likes_me": false}', 'liking twice is fine, and gives no total');
 select throws_ok(format('select public.set_like(%L, %L, true)', pg_temp.c(), (select bert from ids)), '42501', null, 'you cannot like yourself');
 select throws_ok(format('select public.set_like(%L, %L, true)', pg_temp.c(), (select dora from ids)), '42501', null, 'nor someone still applying');
 

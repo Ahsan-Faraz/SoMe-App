@@ -133,8 +133,10 @@ export async function signInAction(_: AuthState, form: FormData): Promise<AuthSt
 }
 
 // "Last activity" (client feedback 261208): the app pings while it is open and in front (ActivityPing).
-// At most one write per person every 5 minutes: the row is only touched when its stamp is older.
-const ACTIVITY_EVERY_MS = 5 * 60 * 1000
+// At most one write per person every 3 minutes: the row is only touched when its stamp is older. Shorter
+// than the ping's 4 minutes, so no ping is skipped and whoever is online is always within the filter's
+// "5 min" (client feedback 261219).
+const ACTIVITY_EVERY_MS = 3 * 60 * 1000
 
 export async function recordActivityAction(slug: string): Promise<void> {
   const [community, userId] = await Promise.all([getCommunity(slug), getUserId()])

@@ -46,6 +46,7 @@ async function FilterContent({ params, searchParams }: PageProps<'/[community]/p
         districts={active(schema.districts)}
         builtins={schema.builtins}
         sections={sections}
+        likeTexts={schema.likeTexts}
       />
     </div>
   )

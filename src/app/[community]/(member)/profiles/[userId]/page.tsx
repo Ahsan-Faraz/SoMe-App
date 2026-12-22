@@ -2,12 +2,14 @@ import { Suspense } from 'react'
 import { notFound, redirect } from 'next/navigation'
 import { Screen } from '@/components/ui/Screen'
 import { ScreenHeader } from '@/components/ui/ScreenHeader'
+import { LogoutButton } from '@/features/auth/components/LogoutButton'
 import { getViewer } from '@/features/auth/queries'
 import { getCommunity } from '@/features/communities/queries'
 import { getProfileSchema } from '@/features/fields/queries'
 import { listMyAdminGroups } from '@/features/groups/queries'
 import Link from 'next/link'
 import { Icon } from '@/components/ui/Icon'
+import { LikeButton } from '@/features/profiles/components/LikeButton'
 import { ProfileIcon } from '@/features/profiles/components/ProfileIcon'
 import { ProfileActions } from '@/features/profiles/components/ProfileActions'
 import { ProfileView } from '@/features/profiles/components/ProfileView'
@@ -31,7 +33,7 @@ async function ProfileContent({ params, searchParams }: PageProps<'/[community]/
   if (!viewer || !info) redirect(`/${community}/login`)
 
   // "+" is for the community admin and for group admins (their own groups only, client feedback 261208).
-  // The like line (client feedback 261214) comes in the same parallel batch.
+  // Your likes and views, or the like button (client feedback 261214), come in the same parallel batch.
   const [profile, schema, adminGroups, social] = await Promise.all([
     getProfile(community, userId),
     getProfileSchema(info.id),
@@ -61,7 +63,10 @@ async function ProfileContent({ params, searchParams }: PageProps<'/[community]/
           backHref={backHref}
           leading={<ProfileIcon name={profile.username} userId={profile.id} icon={schema.builtins.photo ? profile.photo : null} owner={profile.own && schema.builtins.photo ? { slug: community, communityId: info.id, userId: profile.id } : null} />}
           right={
-            profile.own ? undefined : (
+            profile.own ? (
+              // Client feedback 261219.
+              <LogoutButton community={community} className="inline-flex size-11 items-center justify-center rounded-full text-ink hover:bg-hover" />
+            ) : (
               <Link
                 href={`${self}/notes?back=${encodeURIComponent(self)}`}
                 aria-label={t.profiles.notes}
@@ -74,7 +79,15 @@ async function ProfileContent({ params, searchParams }: PageProps<'/[community]/
           }
         />
       }
-      footer={<ProfileActions community={community} profile={profile} isAdmin={viewer.role === 'admin' || adminGroups.length > 0} />}
+      footer={
+        <ProfileActions
+          community={community}
+          profile={profile}
+          here={here}
+          isAdmin={viewer.role === 'admin' || adminGroups.length > 0}
+          like={social && !profile.own ? <LikeButton community={community} userId={profile.id} iLike={social.iLike} likesMe={social.likesMe} texts={schema.likeTexts} /> : null}
+        />
+      }
     >
       {profile.own ? null : <ViewPing communityId={info.id} userId={profile.id} />}
       <ProfileView community={community} communityId={info.id} profile={profile} schema={schema} section={section} here={here} social={social} />

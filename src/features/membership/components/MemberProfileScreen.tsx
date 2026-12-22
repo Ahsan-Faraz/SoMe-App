@@ -39,6 +39,7 @@ export async function MemberProfileScreen({
   ])
   if (!profile) notFound()
 
+  const here = backHref === base ? `${base}/${userId}` : withBack(`${base}/${userId}`, backHref)
   const scopeRef = { kind: scope.kind, id: scope.id, stateLabels: scope.stateLabels }
 
   return (
@@ -49,6 +50,7 @@ export async function MemberProfileScreen({
           community={community}
           profile={profile}
           isAdmin
+          here={here}
           groupsBack={backHref}
           top={record ? <ApproveButton community={community} scope={scopeRef} seed={record} /> : null}
         />
@@ -61,7 +63,7 @@ export async function MemberProfileScreen({
         schema={schema}
         section={null}
         linkBase={base}
-        here={backHref === base ? `${base}/${userId}` : withBack(`${base}/${userId}`, backHref)}
+        here={here}
         admin={record ? <MemberPanel community={community} scope={scopeRef} seed={record} statusId={profile.statusId} statuses={schema.statuses} /> : null}
       />
     </Screen>
