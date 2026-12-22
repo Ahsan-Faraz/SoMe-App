@@ -2,13 +2,14 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Avatar } from '@/components/ui/Avatar'
 import { Icon } from '@/components/ui/Icon'
 import { formatChatTime } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { createClient } from '@/lib/supabase/browser'
 import { CHAT_LIST_PAGE, toChatListItem } from '../list'
+import { isReadHere, onReadHere, readHereVersion } from '../read-here'
 import type { ChatListItem } from '../types'
 
 // Start loading the next page this far before the end of the list.
@@ -22,6 +23,7 @@ const SEARCH_DELAY_MS = 250
 // page; there is no live channel for the list (docs/backend-design.md §8). The chat that is open
 // (desktop) shows no unread number.
 export function ChatList({ community, communityId, chats, now }: { community: string; communityId: string; chats: ChatListItem[]; now: number }) {
+  useSyncExternalStore(onReadHere, readHereVersion, () => 0) // a chat read in this tab shows as read at once
   const path = usePathname()
   const router = useRouter()
   const shown = useRef(false)
@@ -114,7 +116,7 @@ export function ChatList({ community, communityId, chats, now }: { community: st
         <ul>
           {visible.map((chat) => {
             const current = path === `/${community}/chats/${chat.id}`
-            const unread = current ? 0 : chat.unread
+            const unread = current || isReadHere(chat.id, chat.lastMessageAt) ? 0 : chat.unread
             return (
               <li key={chat.id} className="[contain-intrinsic-size:auto_68px] [content-visibility:auto]">
                 <Link

@@ -37,6 +37,7 @@ async function CommunityAdminContent({ params }: PageProps<'/[community]/admin'>
             <BigLink href={`${base}/stats`} icon="chart" label={t.admin.statistics} />
             <BigLink href={`${base}/fields`} icon="pencil" label={t.admin.builder} />
             <BigLink href={`${base}/settings`} icon="info" label={t.admin.settings} />
+            <BigLink href={`${base}/legal`} icon="info" label={t.legal.title} />
           </>
         ) : null}
         {groups.length ? <BigLink href={`${base}/groups`} icon="users" label={t.admin.groupApplications} detail={open ? String(open) : undefined} /> : null}

@@ -1,5 +1,10 @@
+'use client'
+
 import type { ReactNode } from 'react'
+import { t } from '@/lib/i18n'
 import { Icon } from './Icon'
+import { holdChoice, tapChoice } from './not-choice'
+import { holdable, useHold } from './useHold'
 
 // Building blocks shared by the G1 (profiles) and D1 (ads) filter screens.
 
@@ -16,31 +21,39 @@ export function FilterSection({ label, children }: { label: string; children: Re
 }
 
 // Multi select as tappable chips: one tap per choice, no menu to open. format: the text shown for an
-// option, when the values are ids.
+// option, when the values are ids. not: with it, press and hold sets a choice to NOT (red, client
+// feedback 261220); a tap clears it. onChange gets both lists.
 export function ChipSelect({
   options,
   value,
+  not,
   onChange,
   format = (option) => option,
 }: {
   options: readonly string[]
   value: string[]
-  onChange: (value: string[]) => void
+  not?: string[]
+  onChange: (value: string[], not: string[]) => void
   format?: (option: string) => string
 }) {
+  const hold = useHold()
   return (
     <div className="flex flex-wrap gap-2">
       {options.map((option) => {
         const on = value.includes(option)
+        const no = not?.includes(option) ?? false
+        const look = no ? 'border-danger bg-danger text-white' : on ? 'border-accent bg-accent text-white' : 'border-line bg-canvas text-ink hover:bg-hover'
         return (
           <button
             key={option}
             type="button"
-            aria-pressed={on}
-            onClick={() => onChange(on ? value.filter((item) => item !== option) : [...value, option])}
-            className={`inline-flex h-10 items-center gap-1.5 rounded-full border px-4 text-[15px] font-semibold ${on ? 'border-accent bg-accent text-white' : 'border-line bg-canvas text-ink hover:bg-hover'}`}
+            aria-pressed={on || no}
+            aria-label={no ? t.common.not(format(option)) : undefined}
+            onClick={() => onChange(...tapChoice(option, value, not))}
+            {...(not ? hold(() => onChange(...holdChoice(option, value, not))) : {})}
+            className={`inline-flex h-10 items-center gap-1.5 rounded-full border px-4 text-[15px] font-semibold ${look} ${not ? holdable : ''}`}
           >
-            {on ? <Icon name="check" className="size-4" /> : null}
+            {no ? <Icon name="x" className="size-4" /> : on ? <Icon name="check" className="size-4" /> : null}
             {format(option)}
           </button>
         )

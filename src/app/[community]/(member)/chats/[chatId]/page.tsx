@@ -8,6 +8,7 @@ import { ChatThread } from '@/features/chats/components/ChatThread'
 import { getAdminChatId, getChatPage, getStatusLabels } from '@/features/chats/queries'
 import type { ChatRules } from '@/features/chats/types'
 import { getCommunity } from '@/features/communities/queries'
+import { backFrom } from '@/lib/back'
 import { t } from '@/lib/i18n'
 import { RouteSkeleton } from '../../../loading'
 
@@ -22,7 +23,7 @@ export default function ChatPage(props: PageProps<'/[community]/chats/[chatId]'>
 }
 
 // A4: the header and the newest 30 messages in one round trip; the thread then goes live.
-async function ChatContent({ params }: PageProps<'/[community]/chats/[chatId]'>) {
+async function ChatContent({ params, searchParams }: PageProps<'/[community]/chats/[chatId]'>) {
   const { community, chatId } = await params
   const viewer = await getViewer(community)
   if (!viewer) redirect(`/${community}/login`)
@@ -39,6 +40,8 @@ async function ChatContent({ params }: PageProps<'/[community]/chats/[chatId]'>)
   if (!chat || !info) notFound()
 
   const base = `/${community}/chats/${chat.id}`
+  // A DM opened from a profile goes back to that profile (client feedback 261219).
+  const backHref = pending ? `/${community}/pending` : backFrom((await searchParams).back, community, `/${community}/chats`)
   // B5: a DM's notes are the notes about that person — the same screen as from their profile.
   // The star (notes) is for DM chats only, not groups.
   // The No-reply DM (a DM nobody can write in that isn't blocked) has no person to keep notes on or leave.
@@ -65,7 +68,7 @@ async function ChatContent({ params }: PageProps<'/[community]/chats/[chatId]'>)
             chat.name
           )
         }
-        backHref={pending ? `/${community}/pending` : `/${community}/chats`}
+        backHref={backHref}
         right={
           <span className="flex">
             {notesHref ? (

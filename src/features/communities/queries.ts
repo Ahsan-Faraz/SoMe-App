@@ -22,7 +22,7 @@ export async function getSiteCommunity(site: string, slug: string): Promise<Comm
 
   const { data, error } = await createPublicClient()
     .from('communities')
-    .select('id, site, slug, name, start_title, headline, listed, about, hero_path, about_path, color_scheme, application_text, application_text_2, application_text_3, application_text_4, welcome_message, require_app_image, require_app_text, require_app_names, require_identity, require_age_18, keep_application_images, direct_join, privacy_version, domain, state_label_1, state_label_2, state_label_3')
+    .select('id, site, slug, name, start_title, headline, listed, about, hero_path, about_path, color_scheme, application_text, application_text_2, application_text_3, application_text_4, welcome_message, require_app_image, require_app_text, require_app_names, require_identity, require_age_18, keep_application_images, direct_join, privacy_version, terms_text, domain, state_label_1, state_label_2, state_label_3')
     .eq('site', site)
     .eq('slug', slug)
     .maybeSingle()
@@ -51,9 +51,28 @@ export async function getSiteCommunity(site: string, slug: string): Promise<Comm
     requireAge18: data.require_age_18,
     keepApplicationImages: data.keep_application_images,
     privacyVersion: data.privacy_version,
+    ownTerms: data.terms_text !== null,
     domain: data.domain,
     stateLabels: [data.state_label_1 ?? '', data.state_label_2 ?? '', data.state_label_3 ?? ''],
   }
+}
+
+// The community's own terms of use and privacy terms (client feedback 261219), '' = the default page.
+// Apart from the community, which every screen reads: these are long and only two pages show them.
+export type LegalTexts = { terms: string; privacy: string }
+
+export async function getLegalTexts(slug: string): Promise<LegalTexts> {
+  return getSiteLegalTexts(await requestSite(), slug)
+}
+
+async function getSiteLegalTexts(site: string, slug: string): Promise<LegalTexts> {
+  'use cache'
+  cacheLife('days')
+  cacheTag(communityTag({ site, slug }))
+
+  const { data, error } = await createPublicClient().from('communities').select('terms_text, privacy_text').eq('site', site).eq('slug', slug).maybeSingle()
+  if (error) throw error
+  return { terms: data?.terms_text ?? '', privacy: data?.privacy_text ?? '' }
 }
 
 // /communities on the main domain: the logged-in login's communities on this site, then the visible

@@ -10,17 +10,19 @@ import { useGoBack } from '@/lib/history'
 import { t } from '@/lib/i18n'
 import { FILTER_TEXT_MAX } from '@/lib/limits'
 import { createClient } from '@/lib/supabase/browser'
-import type { Builtins, Choice, FieldDef } from '@/features/fields/types'
-import { emptyFilter, toSaved, type FieldFilter, type FilterSection as Section, type ProfileFilter } from '../filter'
+import type { Builtins, Choice, FieldDef, LikeTexts } from '@/features/fields/types'
+import { ACTIVE_WITHIN, emptyFilter, toSaved, type FieldFilter, type FilterSection as Section, type ProfileFilter, type YesNo } from '../filter'
 import { MAX_SCORE, MAX_STARS } from '../options'
 import { sectionHeadline } from '../styles'
 
 // The largest number a number field filter takes (digits only, no limit when empty).
 const FIELD_NUMBER_MAX = 999_999_999
+const SINCE_DAYS_MAX = 36_500 // as in save_search_filter
 
 // statuses / districts: the community's active lists (profile builder). builtins: the basic fields it
 // shows; filters for the others are left out. sections: the builder fields the admin made searchable,
-// the main ones first, then a heading per sub-status (filterSections).
+// the main ones first, then a heading per sub-status (filterSections). likeTexts: the admin's names for
+// the like filters (the texts of the lists).
 export function ProfileFilterForm({
   community,
   communityId,
@@ -30,6 +32,7 @@ export function ProfileFilterForm({
   districts,
   builtins,
   sections,
+  likeTexts,
 }: {
   community: string
   communityId: string
@@ -39,6 +42,7 @@ export function ProfileFilterForm({
   districts: readonly Choice[]
   builtins: Builtins
   sections: readonly Section[]
+  likeTexts: LikeTexts
 }) {
   const [filter, setFilter] = useState<ProfileFilter>(saved)
   const [error, setError] = useState('')
@@ -81,12 +85,13 @@ export function ProfileFilterForm({
               />
             </span>
           </FilterSection>
+          <p className="-mb-2 text-[14px] text-muted">{t.profiles.notHint}</p>
           <FilterSection label={t.profiles.status}>
-            <ChipSelect options={statusIds} value={filter.statuses} onChange={set('statuses')} format={name} />
+            <ChipSelect options={statusIds} value={filter.statuses} not={filter.notStatuses} onChange={(statuses, notStatuses) => setFilter((current) => ({ ...current, statuses, notStatuses }))} format={name} />
           </FilterSection>
           {builtins.lookingFor ? (
             <FilterSection label={t.profiles.lookingFor}>
-              <ChipSelect options={statusIds} value={filter.lookingFor} onChange={set('lookingFor')} format={name} />
+              <ChipSelect options={statusIds} value={filter.lookingFor} not={filter.notLookingFor} onChange={(lookingFor, notLookingFor) => setFilter((current) => ({ ...current, lookingFor, notLookingFor }))} format={name} />
             </FilterSection>
           ) : null}
           {builtins.age ? (
@@ -109,7 +114,8 @@ export function ProfileFilterForm({
                 label={t.profiles.district}
                 options={districts.map((choice) => choice.id)}
                 value={filter.districts}
-                onChange={set('districts')}
+                not={filter.notDistricts}
+                onChange={(districts, notDistricts) => setFilter((current) => ({ ...current, districts, notDistricts }))}
                 format={name}
                 placeholder={t.profiles.choose}
                 showLabel={false}
@@ -137,6 +143,38 @@ export function ProfileFilterForm({
               fromLabel={t.profiles.min}
               toLabel={t.profiles.max}
               max={MAX_STARS}
+            />
+          </FilterSection>
+          {/* Client feedback 261219. */}
+          <FilterSection label={t.profiles.latestLogin}>
+            <select value={filter.activeWithin} onChange={(event) => set('activeWithin')(event.target.value)} aria-label={t.profiles.latestLogin} className={filterInput}>
+              <option value="">{t.profiles.notSet}</option>
+              {ACTIVE_WITHIN.map((minutes) => (
+                <option key={minutes} value={minutes}>
+                  {t.profiles.activeWithinNames[minutes]}
+                </option>
+              ))}
+            </select>
+          </FilterSection>
+          <FilterSection label={likeTexts.likedMe}>
+            <YesNoFilter value={filter.likedMe} onChange={set('likedMe')} />
+          </FilterSection>
+          <FilterSection label={likeTexts.iLiked}>
+            <YesNoFilter value={filter.iLiked} onChange={set('iLiked')} />
+          </FilterSection>
+          <FilterSection label={likeTexts.matchList}>
+            <YesNoFilter value={filter.match} onChange={set('match')} />
+          </FilterSection>
+          <FilterSection label={t.profiles.memberSinceDays}>
+            <NumberRange
+              label={t.profiles.memberSinceDays}
+              from={filter.minSince}
+              to={filter.maxSince}
+              onFrom={set('minSince')}
+              onTo={set('maxSince')}
+              fromLabel={t.profiles.min}
+              toLabel={t.profiles.max}
+              max={SINCE_DAYS_MAX}
             />
           </FilterSection>
           {sections.map((section) => {
@@ -176,6 +214,23 @@ export function ProfileFilterForm({
   )
 }
 
+// Not set, yes or no: one is always chosen.
+function YesNoFilter({ value, onChange }: { value: YesNo; onChange: (value: YesNo) => void }) {
+  const names: Record<YesNo, string> = { '': t.profiles.notSet, yes: t.profiles.yes, no: t.profiles.no }
+  const options: YesNo[] = ['', 'yes', 'no']
+  return (
+    <ChipSelect
+      options={options}
+      value={[value]}
+      onChange={(next) => {
+        const added = options.find((option) => option !== value && next.includes(option))
+        if (added !== undefined) onChange(added)
+      }}
+      format={(option) => names[option as YesNo]}
+    />
+  )
+}
+
 // One searchable builder field, by its kind: text contains, yes or no, any of the choices, a range.
 function FieldFilterInput({ field, value, onChange }: { field: FieldDef; value: FieldFilter; onChange: (value: FieldFilter) => void }) {
   switch (field.kind) {
@@ -202,7 +257,7 @@ function FieldFilterInput({ field, value, onChange }: { field: FieldDef; value: 
       const choices = field.choices.filter((choice) => choice.active)
       const labels = Object.fromEntries(choices.map((choice) => [choice.id, choice.label]))
       return (
-        <ChipSelect options={choices.map((choice) => choice.id)} value={value.options ?? []} onChange={(options) => onChange({ options })} format={(id) => labels[id] ?? ''} />
+        <ChipSelect options={choices.map((choice) => choice.id)} value={value.options ?? []} not={value.notOptions ?? []} onChange={(options, notOptions) => onChange({ options, notOptions })} format={(id) => labels[id] ?? ''} />
       )
     }
     case 'number':

@@ -45,7 +45,8 @@ export async function requestSiteName(): Promise<string> {
 
 // Sites whose main domain has a WordPress "Terms of use" page at /terms (client feedback 261204):
 // WORDPRESS_TERMS_SITES="theirl". There the start page links to it and the app's own page sends
-// people on; every other site, and a community on its own domain, keeps the app's page.
+// people on; every other site, and a community on its own domain, keeps the app's page. A community with
+// its own terms (client feedback 261219) always shows those.
 const wordpressTerms = new Set(
   (process.env.WORDPRESS_TERMS_SITES ?? '')
     .split(',')
@@ -53,6 +54,6 @@ const wordpressTerms = new Set(
     .filter((site) => SITE.test(site)),
 )
 
-export function termsHref(community: { site: string; slug: string; domain: string | null }): string {
-  return wordpressTerms.has(community.site) && !community.domain ? '/terms' : `/${community.slug}/terms`
+export function termsHref(community: { site: string; slug: string; domain: string | null; ownTerms: boolean }): string {
+  return !community.ownTerms && wordpressTerms.has(community.site) && !community.domain ? '/terms' : `/${community.slug}/terms`
 }

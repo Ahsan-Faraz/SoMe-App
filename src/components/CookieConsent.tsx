@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { t } from '@/lib/i18n'
 
 // Cookie consent, asked once per browser. Today the app only uses what it needs to work (the login
@@ -10,9 +10,31 @@ import { t } from '@/lib/i18n'
 
 const KEY = 'some:cookie-consent'
 const EVENT = 'some-cookie-consent'
-// The main domain's own pages (src/app/*, reserved as community names): no community, so no app
-// privacy page to link to (it was a 404, e.g. /login/privacy).
-const SITE_PAGES = new Set(['', 'login', 'join', 'communities', 'platform', 'auth'])
+const LINKS_EVENT = 'some-cookie-links'
+
+// The community's own privacy and terms pages (client feedback 261219), told by its layout: the root
+// layout, where the banner is, doesn't know the community. The main domain's own pages have none.
+type Links = { privacy: string; terms: string }
+let links: Links | null = null
+
+export function CookieLinks({ privacy, terms }: Links) {
+  useEffect(() => {
+    const own = { privacy, terms }
+    links = own
+    window.dispatchEvent(new Event(LINKS_EVENT))
+    return () => {
+      if (links !== own) return
+      links = null
+      window.dispatchEvent(new Event(LINKS_EVENT))
+    }
+  }, [privacy, terms])
+  return null
+}
+
+const onLinks = (changed: () => void) => {
+  window.addEventListener(LINKS_EVENT, changed)
+  return () => window.removeEventListener(LINKS_EVENT, changed)
+}
 
 export type CookieChoice = 'necessary' | 'all'
 
@@ -37,12 +59,9 @@ function saveChoice(choice: CookieChoice | null) {
 
 export function CookieConsent() {
   const [open, setOpen] = useState(false)
-  const [community, setCommunity] = useState('')
+  const legal = useSyncExternalStore(onLinks, () => links, () => null)
 
   useEffect(() => {
-    // The root layout has no route params: the community is the first part of the path.
-    const first = location.pathname.split('/')[1] ?? ''
-    setCommunity(SITE_PAGES.has(first) ? '' : first)
     const read = () => setOpen(cookieChoice() === null)
     read()
     window.addEventListener(EVENT, read)
@@ -56,13 +75,19 @@ export function CookieConsent() {
       <div className="mx-auto max-w-2xl rounded-2xl border border-line bg-canvas p-4 shadow-2xl shadow-black/20 sm:p-5">
         <h2 className="text-[16px] font-bold">{t.cookies.title}</h2>
         <p className="mt-1 text-[14px] leading-relaxed text-ink-soft">
-          {t.cookies.body}{' '}
-          {community ? (
-            <Link href={`/${community}/privacy`} className="font-semibold text-accent underline">
+          {t.cookies.body}
+        </p>
+        {legal ? (
+          <p className="mt-2 flex gap-6 text-[14px] font-semibold">
+            <Link href={legal.privacy} className="text-accent underline">
               {t.cookies.privacy}
             </Link>
-          ) : null}
-        </p>
+            {/* A plain link: the terms may be the site's own WordPress page (termsHref). */}
+            <a href={legal.terms} className="text-accent underline">
+              {t.cookies.terms}
+            </a>
+          </p>
+        ) : null}
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button type="button" onClick={() => saveChoice('necessary')} className="h-11 rounded-xl bg-rail px-3 text-[15px] font-semibold text-ink hover:bg-soft-hover">
             {t.cookies.necessary}

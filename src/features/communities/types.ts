@@ -29,6 +29,7 @@ export type Community = {
   requireAge18: boolean // sign-up asks "I am 18 or older" (D31)
   keepApplicationImages: boolean // approved applications keep their images (261115); else deleted on decision
   privacyVersion: string // the privacy text members agree to at sign-up (D32)
+  ownTerms: boolean // the admin wrote terms of use here (client feedback 261219); the text: getLegalTexts
   domain: string | null // the community's own domain (D30); null = the platform path only
   stateLabels: [string, string, string] // the admin records' 3 numbered "profile states"; '' = unused
 }

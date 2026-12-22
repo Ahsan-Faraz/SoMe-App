@@ -625,6 +625,7 @@ export type Database = {
           like_texts: NonNullable<Json>
           listed: boolean
           name: string
+          privacy_text: string | null
           privacy_version: string
           require_age_18: boolean
           require_app_image: boolean
@@ -647,6 +648,7 @@ export type Database = {
           state_label_1: string | null
           state_label_2: string | null
           state_label_3: string | null
+          terms_text: string | null
           welcome_message: string | null
         }
         ComputedFields: never
@@ -669,6 +671,7 @@ export type Database = {
           like_texts?: NonNullable<Json>
           listed?: boolean
           name: string
+          privacy_text?: string | null
           privacy_version?: string
           require_age_18?: boolean
           require_app_image?: boolean
@@ -691,6 +694,7 @@ export type Database = {
           state_label_1?: string | null
           state_label_2?: string | null
           state_label_3?: string | null
+          terms_text?: string | null
           welcome_message?: string | null
         }
         Update: {
@@ -712,6 +716,7 @@ export type Database = {
           like_texts?: NonNullable<Json>
           listed?: boolean
           name?: string
+          privacy_text?: string | null
           privacy_version?: string
           require_age_18?: boolean
           require_app_image?: boolean
@@ -734,6 +739,7 @@ export type Database = {
           state_label_1?: string | null
           state_label_2?: string | null
           state_label_3?: string | null
+          terms_text?: string | null
           welcome_message?: string | null
         }
         Relationships: []
@@ -2341,6 +2347,10 @@ export type Database = {
           p_record: Json
           p_user: string
         }
+        Returns: undefined
+      }
+      save_legal_texts: {
+        Args: { p_community: string; p_privacy: string; p_terms: string }
         Returns: undefined
       }
       save_like_texts: {

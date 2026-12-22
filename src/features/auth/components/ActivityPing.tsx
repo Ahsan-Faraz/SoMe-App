@@ -3,11 +3,11 @@
 import { useEffect } from 'react'
 import { recordActivityAction } from '../actions'
 
-const EVERY_MS = 5 * 60 * 1000
+const EVERY_MS = 4 * 60 * 1000
 const KEY = 'activity-ping'
 
 // "Last activity" on profiles (client feedback 261208): while the app is open and in front, tell the
-// server at most every 5 minutes (shared by all tabs through localStorage). Renders nothing.
+// server at most every 4 minutes (shared by all tabs through localStorage). Renders nothing.
 export function ActivityPing({ community }: { community: string }) {
   useEffect(() => {
     const key = `${KEY}:${community}`

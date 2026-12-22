@@ -7,7 +7,9 @@ import { Icon } from '@/components/ui/Icon'
 import { t } from '@/lib/i18n'
 import { createClient } from '@/lib/supabase/browser'
 import { joined, useDraft } from '@/lib/use-draft'
+import { isDecided } from '../decided'
 import { saveMember } from '../save'
+import { useReturnPlace } from '../useReturnPlace'
 import { wholeNumber } from '../numbers'
 import { ROSTER_PAGE, fetchRosterPage, type StatusLabels } from '../rows'
 import type { MemberRecord, RosterEdit, RosterMode, Scope } from '../types'
@@ -41,7 +43,8 @@ export function RosterList({
   profileBase: string
 }) {
   // The profile's Back returns to this list (members or applications).
-  const back = `?back=${encodeURIComponent(usePathname())}`
+  const path = usePathname()
+  const back = `?back=${encodeURIComponent(path)}`
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
   const [, startTransition] = useTransition()
@@ -111,6 +114,15 @@ export function RosterList({
     }
   }, [done, page, rows, text])
 
+  // Shown again after someone was approved on their profile (decided.ts).
+  useEffect(() => {
+    const open = (current: MemberRecord[]) => (current.some((row) => isDecided(row.applicationId)) ? current.filter((row) => !isDecided(row.applicationId)) : current)
+    setMore((current) => ({ ...current, rows: open(current.rows) }))
+    setFound((current) => ({ ...current, rows: open(current.rows) }))
+  }, [])
+
+  const { list, remember } = useReturnPlace({ path, search: text, count: rows.length, done, loadMore })
+
   useEffect(() => {
     const node = end.current
     if (!node || done) return
@@ -142,10 +154,10 @@ export function RosterList({
       {text && found.query !== text ? null : rows.length === 0 ? (
         <p className="px-6 py-10 text-center text-muted">{mode === 'applications' ? t.membership.emptyApplications : t.membership.empty}</p>
       ) : (
-        <ul className="mx-auto grid max-w-6xl grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] gap-3 p-3 sm:p-6">
+        <ul ref={list} className="mx-auto grid max-w-6xl grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] gap-3 p-3 sm:p-6">
           {rows.map((row) => (
-            <li key={row.userId} className="[contain-intrinsic-size:auto_220px] [content-visibility:auto]">
-              <RosterRow row={row} labels={scope.stateLabels} href={`${profileBase}/${row.userId}${back}`} onSave={save} />
+            <li key={row.userId} data-person={row.userId} className="[contain-intrinsic-size:auto_220px] [content-visibility:auto]">
+              <RosterRow row={row} labels={scope.stateLabels} href={`${profileBase}/${row.userId}${back}`} onSave={save} onOpen={remember} />
             </li>
           ))}
         </ul>
@@ -161,11 +173,13 @@ const RosterRow = memo(function RosterRow({
   labels,
   href,
   onSave,
+  onOpen,
 }: {
   row: MemberRecord
   labels: string[]
   href: string
   onSave: (row: MemberRecord, edit: RosterEdit) => void
+  onOpen: (userId: string, row: HTMLElement) => void
 }) {
   // Drafts that follow fresh saved data without remounting the row (the focus stays).
   const [state, setState] = useDraft(row.state, joined)
@@ -176,7 +190,7 @@ const RosterRow = memo(function RosterRow({
   return (
     <article className="h-full rounded-2xl border border-line p-3">
       <div className="flex items-start gap-2">
-        <Link href={href} className="min-w-0 flex-1 rounded-lg hover:underline">
+        <Link href={href} onClick={(event) => onOpen(row.userId, event.currentTarget.closest('li') ?? event.currentTarget)} className="min-w-0 flex-1 rounded-lg hover:underline">
           <span className="flex items-center gap-2">
             <span className="truncate text-[16px] font-bold">{row.username}</span>
             {row.status ? <span className="shrink-0 rounded-full bg-rail px-2 py-0.5 text-[12px] font-semibold">{row.status}</span> : null}
