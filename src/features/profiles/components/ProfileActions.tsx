@@ -62,7 +62,8 @@ export function ProfileActions({
             {t.profiles.ads}
           </Link>
         </div>
-        {like}
+        {/* Browse mode: clear of the arrows just below, which were easy to miss (client feedback 261223). */}
+        {like && barBelow ? <div className="mx-12">{like}</div> : like}
       </div>
     </nav>
   )

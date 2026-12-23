@@ -22,6 +22,7 @@ import { signPaths, withThumbnails } from '../images'
 import { CATCH_UP_LIMIT, isMessageRow, MESSAGE_PAGE, mergeMessages, newestSeq, pickReaction, toMessage, toReactions, type MessageRow } from '../messages'
 import type { ChatMessage, ChatRules } from '../types'
 import { readHere } from '../read-here'
+import { useScrollRest } from '../useScrollRest'
 import { useStickToBottom } from '../useStickToBottom'
 import { MessageText } from './MessageText'
 import type { ReactionDetail } from './PostSheet'
@@ -36,6 +37,8 @@ const MARK_READ_MS = 1500
 // Older messages start loading this close to the top (about two phone screens), so scrolling up
 // rarely reaches the top before they are there.
 const OLDER_AT_PX = 1500
+// Further ahead once you are reading back: they are only added when the scrolling stops (useScrollRest).
+const OLDER_READING_PX = 5000
 // New messages keep the view at the bottom only when you are already there (else you are reading back).
 const NEAR_BOTTOM_PX = 150
 // A picture in the chat is at most this tall; it keeps its own shape (no cropping).
@@ -152,6 +155,7 @@ export function ChatThread({
   const scroller = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLOListElement>(null)
   const stick = useStickToBottom(scroller, list, NEAR_BOTTOM_PX, () => !newerNow.current, firstUnread === null)
+  const atRest = useScrollRest(scroller)
   const input = useRef<HTMLTextAreaElement>(null)
   const latest = useRef(items) // the messages on screen, for callbacks that outlive a render
   const anchor = useRef<Anchor>(firstUnread === null ? 'bottom' : { seq: firstUnread })
@@ -399,14 +403,17 @@ export function ChatThread({
     }
     const rows = data as unknown as MessageRow[]
     const page = await toMessages(rows)
+    await atRest()
     loadingOlder.current = false
+    // The list started over meanwhile (a long catch-up): this page no longer joins it.
+    if (latest.current.find((message) => message.seq !== null)?.seq !== oldest) return
     const element = scroller.current
     anchor.current = element ? element.scrollHeight - element.scrollTop : null
     // A new list also when nothing older came: the place is put back once the "loading" line above is
     // gone, and not kept for a later message (261219).
     setItems((current) => (page.length === 0 ? [...current] : mergeMessages(current, page)))
     setOlder(rows.length === MESSAGE_PAGE)
-  }, [chatId, communityId, older, toMessages])
+  }, [chatId, communityId, older, toMessages, atRest])
 
   // The next stretch of newer messages, added below (the view stays where it is). Numbers are in
   // order, so one range of 100 numbers is the next 100 messages (fewer where some were deleted).
@@ -690,7 +697,7 @@ export function ChatThread({
         className={scrollArea}
         onScroll={(event) => {
           const box = event.currentTarget
-          if (box.scrollTop < OLDER_AT_PX) void loadOlder()
+          if (box.scrollTop < (nearBottom() ? OLDER_AT_PX : OLDER_READING_PX)) void loadOlder()
           if (newerNow.current && box.scrollHeight - box.scrollTop - box.clientHeight < OLDER_AT_PX) void loadNewer()
         }}
       >
